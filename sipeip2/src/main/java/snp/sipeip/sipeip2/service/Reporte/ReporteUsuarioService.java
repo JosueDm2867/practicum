@@ -1,66 +1,20 @@
 package snp.sipeip.sipeip2.service.Reporte;
-
-import com.lowagie.text.*;
-import com.lowagie.text.pdf.PdfPTable;
-import com.lowagie.text.pdf.PdfWriter;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import snp.sipeip.sipeip2.model.Usuario.Usuario;
-import snp.sipeip.sipeip2.repository.Usuario.UsuarioRepository;
-
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.util.List;
-
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ReporteUsuarioService {
-
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
-    public ByteArrayInputStream generarReporte() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-
-        try {
-            Document document = new Document();
-            PdfWriter.getInstance(document, out);
-            document.open();
-
-            // Título
-            Font titleFont = new Font(Font.HELVETICA, 16, Font.BOLD);
-            Paragraph title = new Paragraph("REPORTE DE USUARIOS", titleFont);
-            title.setAlignment(Paragraph.ALIGN_CENTER);
-            document.add(title);
-
-            document.add(new Paragraph(" ")); // Espaciado
-
-            // Tabla con encabezados
-            PdfPTable table = new PdfPTable(5);
-            table.setWidthPercentage(100);
-            table.setWidths(new int[]{2, 2, 3, 2, 2});
-
-            table.addCell("Nombre");
-            table.addCell("Apellido");
-            table.addCell("Correo");
-            table.addCell("Cédula");
-            table.addCell("Rol");
-
-            List<Usuario> usuarios = usuarioRepository.findAll();
-            for (Usuario usuario : usuarios) {
-                table.addCell(usuario.getNombre());
-                table.addCell(usuario.getApellido());
-                table.addCell(usuario.getCorreo());
-                table.addCell(usuario.getCedula());
-                table.addCell(usuario.getRol() != null ? usuario.getRol().getNombre() : "Sin rol");
-            }
-
-            document.add(table);
-            document.close();
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        return new ByteArrayInputStream(out.toByteArray());
+    private final JdbcTemplate db;
+    public ReporteUsuarioService(JdbcTemplate db){this.db=db;}
+    public ByteArrayInputStream generarReporte(){
+        var a=SecurityContextHolder.getContext().getAuthentication();
+        if(!ReportesService.admin(a))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Solo administrador");
+        for(String p:new String[]{"REPORTE_CONSULTAR","REPORTE_GENERAR","REPORTE_EXPORTAR"})ReportesService.exigir(a,p);
+        var rows=db.queryForList("SELECT u.id,u.nombre,u.apellido,u.correo,r.nombre rol,u.estado FROM usuarios u LEFT JOIN roles r ON r.id_rol=u.id_rol ORDER BY u.id LIMIT 5001");
+        if(rows.size()>5000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Demasiados registros");
+        return new ByteArrayInputStream(ReportesService.pdf("Usuarios",rows));
     }
 }

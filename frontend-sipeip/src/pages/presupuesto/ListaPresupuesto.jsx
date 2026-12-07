@@ -1,60 +1,6 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const ListaPresupuesto = () => {
-  const [presupuestos, setPresupuestos] = useState([]);
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/presupuestos")
-      .then(res => setPresupuestos(res.data))
-      .catch(err => console.error("Error al obtener presupuestos", err));
-  }, []);
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Eliminar presupuesto?")) {
-      try {
-        await axios.delete(`http://localhost:8080/api/presupuestos/${id}`);
-        setPresupuestos(presupuestos.filter(p => p.idPresupuesto !== id));
-      } catch (err) {
-        console.error("Error al eliminar presupuesto", err);
-      }
-    }
-  };
-
-  return (
-    <div className="p-4">
-      <h1 className="text-xl font-bold mb-4">Presupuestos</h1>
-      <Link to="/presupuesto/nuevo" className="bg-green-600 text-white px-4 py-2 rounded mb-4 inline-block">
-        Nuevo Presupuesto
-      </Link>
-      <table className="w-full border table-auto">
-        <thead>
-          <tr>
-            <th className="border px-2">Monto</th>
-            <th className="border px-2">Periodo</th>
-            <th className="border px-2">Unidad</th>
-            <th className="border px-2">Proyecto</th>
-            <th className="border px-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {presupuestos.map(p => (
-            <tr key={p.idPresupuesto}>
-              <td className="border px-2">{p.monto}</td>
-              <td className="border px-2">{p.periodo}</td>
-              <td className="border px-2">{p.unidad?.nombre || "—"}</td>
-              <td className="border px-2">{p.proyecto?.nombre || "—"}</td>
-              <td className="border px-2">
-                <Link to={`/presupuesto/editar/${p.idPresupuesto}`} className="bg-blue-500 text-white px-2 py-1 mr-2 rounded">Editar</Link>
-                <button onClick={() => handleEliminar(p.idPresupuesto)} className="bg-red-500 text-white px-2 py-1 rounded">Eliminar</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaPresupuesto;
+import React,{useState} from 'react';
+import {Link} from 'react-router-dom';
+import {useAuth} from '../../components/AuthProvider';
+import {btn,primary,Panel,Buscador,Tabla,Celda,usePagina,useConsulta,Pie,Estado} from './comun';
+import DetallePresupuesto from './DetallePresupuesto';
+export default function ListaPresupuesto(){const {tienePermiso:can}=useAuth();const [q,Q]=useState(''),[id,I]=useState(null),[rev,R]=useState(0),[hist,H]=useState(false),[hp,HP]=useState(0);const p=usePagina('/presupuesto/gestion',{buscar:q},rev), h=useConsulta(hist?'/presupuesto':null,{},rev);return <main className="space-y-4"><header className="sp-hero"><small>Inversión pública</small><h1>Presupuesto y financiamiento</h1><p>Formulación financiera institucional</p></header>{id?<DetallePresupuesto id={id} cerrar={()=>{I(null);R(x=>x+1)}}/>:<Panel><div className="flex flex-wrap gap-2 justify-between"><h2 className="text-xl font-bold">Presupuestos</h2>{can('PRESUPUESTO_CREAR')&&<Link className={primary} to="/presupuesto/nuevo">+ Nuevo presupuesto</Link>}<button className={btn} onClick={()=>{H(!hist);HP(0)}}>{hist?'Ver formulación':'Ver históricos'}</button></div>{hist?<><p className="text-sm">Registros antiguos de solo lectura; no se suman a la nueva formulación.</p><Estado p={h}/><Tabla headers={['ID','Proyecto','Unidad','Período','Monto']}>{h.data?.slice(hp*10,hp*10+10).map(r=><tr key={r.idPresupuesto}><Celda>{r.idPresupuesto}</Celda><Celda>{r.proyecto?.nombre}</Celda><Celda>{r.unidad?.nombre}</Celda><Celda>{r.periodo||'—'}</Celda><Celda>{r.monto}</Celda></tr>)}</Tabla><div className="flex gap-2"><button className={btn} disabled={!hp} onClick={()=>HP(hp-1)}>Anterior</button><span>{hp+1}</span><button className={btn} disabled={(hp+1)*10>=(h.data?.length||0)} onClick={()=>HP(hp+1)}>Siguiente</button></div></>:<><Buscador value={q} onChange={Q}/><Estado p={p}/><Tabla headers={['Código','Proyecto','Asignado USD','Estado','Acción']}>{p.data?.content?.map(r=><tr key={r.id}><Celda>{r.codigo}</Celda><Celda>{r.nombre}</Celda><Celda>{r.monto}</Celda><Celda>{r.estado}</Celda><Celda><button className={btn} onClick={()=>I(r.id)}>Abrir</button></Celda></tr>)}</Tabla><Pie p={p}/></>}</Panel>}</main>}

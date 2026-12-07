@@ -20,7 +20,7 @@ public class ProyectoInversion {
 
     private String nombre;
     private String descripcion;
-    private Integer estado;
+    private String estado;
 
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;

@@ -23,11 +23,17 @@ public class Entidad {
     private String codigo;
     private String nombre;
     private String subsector;
+    @Column(name = "id_subsector")
+    private Long idSubsector;
     private String nivelGobierno;
     private String estado;
 
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;
+
+    public Entidad(Long idEntidad, String codigo, String nombre, String subsector, String nivelGobierno, String estado, LocalDateTime fechaCreacion, LocalDateTime fechaActualizacion) {
+        this(idEntidad,codigo,nombre,subsector,null,nivelGobierno,estado,fechaCreacion,fechaActualizacion);
+    }
 
     @PrePersist
     public void prePersist() {

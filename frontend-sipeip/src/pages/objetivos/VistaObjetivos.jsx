@@ -1,105 +1,17 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const VistaObjetivos = () => {
-  const [estrategicos, setEstrategicos] = useState([]);
-  const [pnds, setPnds] = useState([]);
-  const [ods, setOds] = useState([]);
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/objetivos-estrategicos")
-      .then(res => setEstrategicos(res.data))
-      .catch(err => console.error("Error al cargar objetivos estratégicos", err));
-
-    axios.get("http://localhost:8080/api/objetivos-pnd")
-      .then(res => setPnds(res.data))
-      .catch(err => console.error("Error al cargar objetivos PND", err));
-
-    axios.get("http://localhost:8080/api/objetivos-ods")
-      .then(res => setOds(res.data))
-      .catch(err => console.error("Error al cargar objetivos ODS", err));
-  }, []);
-
-  const renderTable = (headers, rows) => (
-    <table className="table-auto w-full border text-sm shadow-sm bg-white">
-      <thead className="bg-gray-100">
-        <tr>
-          {headers.map((h, idx) => (
-            <th key={idx} className="border px-4 py-2 text-left">{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows}
-      </tbody>
-    </table>
-  );
-
-  return (
-    <div className="p-6 space-y-16">
-      
-      <section>
-        <h2 className="text-2xl font-bold mb-4">Objetivos Estratégicos</h2>
-        <Link to="/objetivos/estrategicos/nuevo" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded mb-4 inline-block">
-          Crear Objetivo Estratégico
-        </Link>
-        {renderTable(
-          ["Nombre", "Descripción", "Basado en"],
-          estrategicos.map(obj => (
-            <tr key={obj.idObjetivo} className="hover:bg-gray-50">
-              <td className="border px-4 py-2">{obj.nombre}</td>
-              <td className="border px-4 py-2">{obj.descripcion}</td>
-              <td className="border px-4 py-2">
-                {obj.objetivoPnd
-                  ? `PND: ${obj.objetivoPnd.nombre}`
-                  : obj.objetivoOds
-                  ? `ODS: ${obj.objetivoOds.nombre}`
-                  : "—"}
-              </td>
-            </tr>
-          ))
-        )}
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-bold mb-4">Objetivos del Plan Nacional de Desarrollo (PND)</h2>
-        <Link to="/objetivos/pnd/nuevo" className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded mb-4 inline-block">
-          Crear Objetivo PND
-        </Link>
-        {renderTable(
-          ["Código", "Nombre", "Descripción", "Año"],
-          pnds.map(pnd => (
-            <tr key={pnd.idPnd} className="hover:bg-gray-50">
-              <td className="border px-4 py-2">{pnd.codigo}</td>
-              <td className="border px-4 py-2">{pnd.nombre}</td>
-              <td className="border px-4 py-2">{pnd.descripcion}</td>
-              <td className="border px-4 py-2">{pnd.anio}</td>
-            </tr>
-          ))
-        )}
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-bold mb-4">Objetivos de Desarrollo Sostenible (ODS)</h2>
-        <Link to="/objetivos/ods/nuevo" className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded mb-4 inline-block">
-          Crear Objetivo ODS
-        </Link>
-        {renderTable(
-          ["Código", "Nombre", "Descripción", "Año"],
-          ods.map(o => (
-            <tr key={o.idOds} className="hover:bg-gray-50">
-              <td className="border px-4 py-2">{o.codigo}</td>
-              <td className="border px-4 py-2">{o.nombre}</td>
-              <td className="border px-4 py-2">{o.descripcion}</td>
-              <td className="border px-4 py-2">{o.anio}</td>
-            </tr>
-          ))
-        )}
-      </section>
-
-    </div>
-  );
-};
-
-export default VistaObjetivos;
+import React,{useEffect,useState} from "react";
+import api from "../../config/api";
+import {useAuth} from "../../components/AuthProvider";
+import Paginacion from "../../components/ui/Paginacion";
+const root="/objetivos-estrategicos", estados=["BORRADOR","OBSERVADO","EN_REVISION","REVISADO","VALIDADO"], vacio={codigo:"",nombre:"",descripcion:"",unidad:"",inicio:2026,fin:2029};
+const msg=e=>e.response?.data?.mensaje||"No se pudo completar la operación.";
+function Selector({url,unidad=false,value,onChange}){const [q,Q]=useState(""),[p,P]=useState(0),[rows,R]=useState([]),[next,N]=useState(false),[err,E]=useState("");useEffect(()=>{let live=true;R([]);N(false);E("");api.get(url,{params:{buscar:q,page:p,...(!unidad?{size:10,estado:"ACTIVO"}:{})}}).then(r=>{if(live){const a=unidad?r.data:r.data.content;R(a);N(unidad?a.length===10:p+1<r.data.totalPages)}}).catch(e=>{if(live)E(msg(e))});return()=>{live=false}},[url,unidad,q,p]);return <div><input className="sp-field" placeholder="Buscar opción" value={q} onChange={e=>{Q(e.target.value);P(0)}}/>{err&&<p role="alert">{err}</p>}<select className="sp-field" value={value} onChange={e=>onChange(e.target.value)}><option value="">Seleccione...</option>{value&&!rows.some(r=>String(r.id)===String(value))&&<option value={value}>Seleccionado #{value}</option>}{rows.map(r=><option key={r.id} value={r.id}>{r.codigo?`${r.codigo} · `:""}{r.nombre}{r.responsable?` — ${r.responsable}`:""}</option>)}</select><div className="sp-actions"><button type="button" disabled={!p} onClick={()=>P(p-1)}>Anterior</button><span>Página {p+1}</span><button type="button" disabled={!next} onClick={()=>P(p+1)}>Siguiente</button></div></div>}
+export default function VistaObjetivos(){const {tienePermiso:can}=useAuth();const [q,Q]=useState(""),[estado,S]=useState(""),[page,P]=useState(0),[size,Z]=useState(10),[data,D]=useState({content:[],totalPages:0,totalElements:0}),[detalle,T]=useState(null),[form,F]=useState(null),[tab,B]=useState("alineaciones"),[rev,V]=useState(0),[err,E]=useState(""),[ok,O]=useState(""),[busy,U]=useState(false),[loading,L]=useState(true),[pnd,PN]=useState(""),[ods,OD]=useState(""),[obs,OB]=useState(""),[ind,I]=useState({nombre:"",unidad:"",lineaBase:"",meta:""});
+useEffect(()=>{let live=true;L(true);api.get(root+"/paginado",{params:{buscar:q,estado,page,size}}).then(r=>{if(live){D(r.data);if(page>0&&page>=r.data.totalPages)P(Math.max(0,r.data.totalPages-1))}}).catch(e=>{if(live){E(msg(e));D({content:[],totalPages:0,totalElements:0})}}).finally(()=>{if(live)L(false)});return()=>{live=false}},[q,estado,page,size,rev]);
+async function abrir(id){E("");try{const r=await api.get(`${root}/${id}`);T(r.data);F(null);PN("");OD("");OB("");I({nombre:"",unidad:"",lineaBase:"",meta:""})}catch(e){E(msg(e))}}
+async function ejecutar(fn,id){U(true);E("");O("");try{const r=await fn();F(null);O("Operación completada.");V(x=>x+1);if(id||r?.data?.id)await abrir(id||r.data.id)}catch(e){E(msg(e))}finally{U(false)}}
+const o=detalle?.objetivo,id=o?.id_objetivo,editable=o&&["BORRADOR","OBSERVADO"].includes(o.estado);const change=(k,v)=>F(f=>({...f,[k]:v}));const accion=(a)=>ejecutar(()=>api.post(`${root}/${id}/flujo/${a}`,{observacion:obs}),id);
+return <div><div className="sp-hero"><small>Planificación estratégica</small><h1>Objetivos Estratégicos Institucionales</h1><p>Objetivos, responsables, alineaciones e indicadores de tu institución.</p></div>{err&&<p className="sp-error" role="alert">{err}</p>}{ok&&<p className="sp-success" role="status">{ok}</p>}<div className="sp-title"><h2>{form?"Formulario OEI":detalle?"Detalle del objetivo":"Objetivos institucionales"}</h2>{(form||detalle)?<button className="sp-btn secondary" disabled={busy} onClick={()=>{F(null);T(null);E("")}}>Volver al listado</button>:can("OEI_CREAR")&&<button className="sp-btn" onClick={()=>F({...vacio})}>Nuevo OEI</button>}</div>
+{form?<form className="sp-panel sp-form" onSubmit={e=>{e.preventDefault();ejecutar(()=>form.id?api.put(`${root}/${form.id}`,{...form,unidad:Number(form.unidad)}):api.post(root,{...form,unidad:Number(form.unidad)}),form.id)}}><fieldset disabled={busy}><label>Código<input className="sp-field" required maxLength={50} value={form.codigo} onChange={e=>change("codigo",e.target.value)}/></label><label>Nombre<input className="sp-field" required maxLength={255} value={form.nombre} onChange={e=>change("nombre",e.target.value)}/></label><label>Descripción<textarea className="sp-field" required maxLength={255} value={form.descripcion} onChange={e=>change("descripcion",e.target.value)}/></label><label>Unidad responsable</label><Selector unidad url={root+"/unidades"} value={form.unidad} onChange={v=>change("unidad",v)}/>{["inicio","fin"].map(k=><label key={k}>Año {k}<input className="sp-field" type="number" required min="1900" max="2200" value={form[k]} onChange={e=>change(k,Number(e.target.value))}/></label>)}<button className="sp-btn" disabled={!form.unidad||busy}>Guardar</button></fieldset></form>:detalle?<div className="sp-panel"><h2>{o.codigo} · {o.nombre}</h2><p>{o.descripcion}</p><p>{o.inicio} – {o.fin} · {o.estado}</p>{editable&&can("OEI_EDITAR")&&<button className="sp-btn secondary" onClick={()=>F({id,codigo:o.codigo,nombre:o.nombre,descripcion:o.descripcion,unidad:String(o.id_unidad),inicio:o.inicio,fin:o.fin})}>Editar</button>}<div className="sp-controls">{["alineaciones","indicadores","historial"].map(x=><button key={x} className="sp-btn secondary" onClick={()=>B(x)}>{x}</button>)}</div>
+{tab==="alineaciones"&&["pnd","ods"].map(tipo=><section key={tipo}><h3>{tipo.toUpperCase()}</h3>{detalle[tipo].map(x=><div key={x.id} className="sp-actions"><span>{x.codigo} · {x.nombre}</span>{editable&&can("OEI_ALINEAR")&&<button disabled={busy} onClick={()=>ejecutar(()=>api.delete(`${root}/${id}/alineaciones/${tipo}/${x.id}`),id)}>Retirar</button>}</div>)}{editable&&can("OEI_ALINEAR")&&can(tipo.toUpperCase()+"_CONSULTAR")&&<><Selector url={`/${tipo}/objetivos`} value={tipo==="pnd"?pnd:ods} onChange={tipo==="pnd"?PN:OD}/><button className="sp-btn" disabled={busy||!(tipo==="pnd"?pnd:ods)} onClick={()=>ejecutar(()=>api.post(`${root}/${id}/alineaciones/${tipo}/${tipo==="pnd"?pnd:ods}`),id)}>Vincular {tipo.toUpperCase()}</button></>}</section>)}
+{tab==="indicadores"&&<section><h3>Indicadores</h3>{detalle.indicadores.map(x=><div key={x.id} className="sp-panel"><strong>{x.nombre}</strong><p>{x.linea_base} → {x.meta} {x.unidad}</p>{editable&&can("OEI_INDICADOR")&&<div className="sp-actions"><button onClick={()=>I({id:x.id,nombre:x.nombre,unidad:x.unidad,lineaBase:x.linea_base,meta:x.meta})}>Editar</button><button disabled={busy} onClick={()=>{if(window.confirm("¿Retirar indicador?"))ejecutar(()=>api.delete(`${root}/${id}/indicadores/${x.id}`),id)}}>Retirar</button></div>}</div>)}{editable&&can("OEI_INDICADOR")&&<form className="sp-form" onSubmit={e=>{e.preventDefault();ejecutar(()=>ind.id?api.put(`${root}/${id}/indicadores/${ind.id}`,ind):api.post(`${root}/${id}/indicadores`,ind),id)}}>{[["nombre","Nombre"],["unidad","Unidad de medida"],["lineaBase","Línea base"],["meta","Meta"]].map(([k,n],i)=><label key={k}>{n}<input className="sp-field" required type={i>1?"number":"text"} step={i>1?"any":undefined} value={ind[k]} onChange={e=>I(v=>({...v,[k]:e.target.value}))}/></label>)}<button className="sp-btn" disabled={busy}>{ind.id?"Actualizar":"Agregar"} indicador</button></form>}</section>}
+{tab==="historial"&&<section><h3>Últimas 50 actuaciones</h3>{detalle.historial.map((h,i)=><p key={i}>{h.fecha} · {h.usuario} · {h.estado} · {h.observacion}</p>)}</section>}<hr/><h3>Flujo de revisión</h3><label>Observación<textarea className="sp-field" value={obs} onChange={e=>OB(e.target.value)}/></label><div className="sp-actions">{editable&&can("OEI_ENVIAR")&&<button disabled={busy} className="sp-btn" onClick={()=>accion("enviar")}>Enviar a revisión</button>}{o.estado==="EN_REVISION"&&can("OEI_REVISAR")&&<button disabled={busy} className="sp-btn" onClick={()=>accion("revisar")}>Revisar</button>}{o.estado==="REVISADO"&&can("OEI_VALIDAR")&&<button disabled={busy} className="sp-btn" onClick={()=>accion("validar")}>Validar</button>}{can("OEI_OBSERVAR")&&((o.estado==="EN_REVISION"&&can("OEI_REVISAR"))||(o.estado==="REVISADO"&&can("OEI_VALIDAR")))&&<button disabled={busy||!obs.trim()} className="sp-btn secondary" onClick={()=>accion("observar")}>Observar</button>}</div></div>:<div className="sp-panel"><div className="sp-controls"><input placeholder="Buscar código o nombre" value={q} onChange={e=>{Q(e.target.value);P(0)}}/><select value={estado} onChange={e=>{S(e.target.value);P(0)}}><option value="">Todos los estados</option>{estados.map(x=><option key={x}>{x}</option>)}</select></div>{loading?<p>Cargando…</p>:<div className="sp-table-wrap"><table className="sp-table"><thead><tr><th>Código / objetivo</th><th>Unidad / responsable</th><th>Vigencia</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{data.content.map(x=><tr key={x.id_objetivo}><td>{x.codigo}<strong>{x.nombre}</strong></td><td>{x.unidad_nombre}<small>{x.responsable}</small></td><td>{x.inicio}–{x.fin}</td><td>{x.estado}</td><td><button className="sp-btn secondary" onClick={()=>abrir(x.id_objetivo)}>Abrir</button></td></tr>)}</tbody></table>{!data.content.length&&<p>No hay objetivos disponibles.</p>}</div>}<Paginacion page={page} size={size} totalPages={data.totalPages} totalElements={data.totalElements} onPage={P} onSize={v=>{Z(v);P(0)}}/></div>}</div>}

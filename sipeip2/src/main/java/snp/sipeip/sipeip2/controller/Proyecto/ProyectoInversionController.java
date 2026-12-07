@@ -1,57 +1,59 @@
 package snp.sipeip.sipeip2.controller.Proyecto;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-// import snp.sipeip.sipeip2.dto.ReporteProyectoDTO;
-import snp.sipeip.sipeip2.model.Proyecto.ProyectoInversion;
-import snp.sipeip.sipeip2.service.Proyecto.ProyectoInversionService;
-
-import java.util.List;
-
-@RestController
-@RequestMapping("/api/proyectos")
-@RequiredArgsConstructor
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import lombok.RequiredArgsConstructor;
+import snp.sipeip.sipeip2.service.Proyecto.ProyectoModuloService;
+@RestController @RequestMapping("/api/proyectos") @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('PROYECTO_CONSULTAR')")
 public class ProyectoInversionController {
+ private final ProyectoModuloService s;
+ @GetMapping public Object legado(Authentication a){return s.legado(a,null);}
+ @GetMapping("/{id}") public Object legadoDetalle(Authentication a,@PathVariable("id") Long id){return s.legado(a,id);}
+ @GetMapping("/gestion") public Object listar(Authentication a,@RequestParam(name="buscar",defaultValue="") String q,@RequestParam(name="estado",defaultValue="") String e,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.listar(a,q,e,p,z);}
+ @GetMapping("/gestion/contexto") public Object contexto(Authentication a){return s.contexto(a);}
+ @GetMapping("/gestion/opciones/{tipo}") public Object opciones(Authentication a,@PathVariable("tipo") String t,@RequestParam(name="programa",required=false) Long prog,@RequestParam(name="buscar",defaultValue="") String q,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.opciones(a,t,prog,q,p,z);}
+ @GetMapping("/gestion/{id}") public Object detalle(Authentication a,@PathVariable("id") long id){return s.detalle(a,id);}
+ @PostMapping("/gestion") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_CREAR')") public Object crear(Authentication a,@RequestBody ProyectoModuloService.Datos d){return s.guardar(a,null,d);}
+ @PutMapping("/gestion/{id}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public Object editar(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Datos d){return s.guardar(a,id,d);}
+ @GetMapping("/gestion/{id}/{tipo}") public Object registros(Authentication a,@PathVariable("id") long id,@PathVariable("tipo") String t,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.registros(a,id,t,p,z);}
+ @PutMapping("/gestion/{id}/oei/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_ALINEAR')") public void alinear(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.alinear(a,id,ref,false);}
+ @DeleteMapping("/gestion/{id}/oei/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_ALINEAR')") public void quitar(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.alinear(a,id,ref,true);}
+ @GetMapping("/gestion/{id}/diagnostico") public Object diagnostico(Authentication a,@PathVariable("id") long id){return s.diagnostico(a,id);}
+ @PutMapping("/gestion/{id}/diagnostico") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void diagnosticoGuardar(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Diagnostico d){s.guardarDiagnostico(a,id,d);}
+ @GetMapping("/gestion/{id}/localizaciones") public Object localizaciones(Authentication a,@PathVariable("id") long id,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.localizaciones(a,id,p,z);}
+ @PostMapping("/gestion/{id}/localizaciones") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void agregarLocalizacion(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Localizacion d){s.guardarLocalizacion(a,id,null,d);}
+ @PutMapping("/gestion/{id}/localizaciones/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void editarLocalizacion(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestBody ProyectoModuloService.Localizacion d){s.guardarLocalizacion(a,id,ref,d);}
+ @DeleteMapping("/gestion/{id}/localizaciones/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void quitarLocalizacion(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.quitarLocalizacion(a,id,ref);}
 
-    private final ProyectoInversionService proyectoService;
+ @GetMapping("/gestion/{id}/marco") public Object marco(Authentication a,@PathVariable("id") long id,@RequestParam(name="nivel",defaultValue="FIN") String nivel,@RequestParam(name="padre",required=false) Long padre,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.marco(a,id,nivel,padre,p,z);}
+ @GetMapping("/gestion/{id}/marco/resumen") public Object resumenMarco(Authentication a,@PathVariable("id") long id){return s.resumenMarco(a,id);}
+ @PostMapping("/gestion/{id}/marco") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void crearMarco(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Marco d){s.guardarMarco(a,id,null,d);}
+ @PutMapping("/gestion/{id}/marco/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void editarMarco(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestBody ProyectoModuloService.Marco d){s.guardarMarco(a,id,ref,d);}
+ @DeleteMapping("/gestion/{id}/marco/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void quitarMarco(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.quitarMarco(a,id,ref);}
 
-    @PostMapping
-    public ResponseEntity<ProyectoInversion> guardar(@RequestBody ProyectoInversion proyecto) {
-        return ResponseEntity.ok(proyectoService.guardar(proyecto));
-    }
+ @GetMapping("/gestion/{id}/cronograma") public Object cronograma(Authentication a,@PathVariable("id") long id,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.programacion(a,id,"cronograma",p,z);}
 
-    @GetMapping
-    public ResponseEntity<List<ProyectoInversion>> listar() {
-        return ResponseEntity.ok(proyectoService.listar());
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<ProyectoInversion> obtenerPorId(@PathVariable Long id) {
-        return proyectoService.obtenerPorId(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<ProyectoInversion> actualizar(@PathVariable Long id, @RequestBody ProyectoInversion proyecto) {
-        return ResponseEntity.ok(proyectoService.actualizar(id, proyecto));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
-        proyectoService.eliminar(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    // @GetMapping("/reporte")
-    // public ResponseEntity<List<ReporteProyectoDTO>> reporteProyectos(
-    //         @RequestParam(required = false) Long entidadId,
-    //         @RequestParam(required = false) String estado,
-    //         @RequestParam(required = false) Long responsableId
-    // ) {
-    //     List<ReporteProyectoDTO> reporte = proyectoService.obtenerReporteProyectos(entidadId, estado, responsableId);
-    //     return ResponseEntity.ok(reporte);
-    // }
+ @GetMapping("/gestion/{id}/indicadores") public Object indicadores(Authentication a,@PathVariable("id") long id,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.programacion(a,id,"indicadores",p,z);}
+ @GetMapping("/gestion/{id}/programacion/resumen") public Object resumenProgramacion(Authentication a,@PathVariable("id") long id){return s.resumenProgramacion(a,id);}
+ @PutMapping("/gestion/{id}/cronograma") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void cronGuardar(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Cronograma d){s.guardarCronograma(a,id,d);}
+ @PostMapping("/gestion/{id}/indicadores") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void indicadorCrear(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Indicador d){s.guardarIndicador(a,id,null,d);}
+ @PutMapping("/gestion/{id}/indicadores/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void indicadorEditar(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestBody ProyectoModuloService.Indicador d){s.guardarIndicador(a,id,ref,d);}
+ @GetMapping("/gestion/{id}/indicadores/{ref}/metas") public Object metas(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.metasAnuales(a,id,ref,p,z);}
+ @PutMapping("/gestion/{id}/indicadores/{ref}/metas") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void metaGuardar(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestBody ProyectoModuloService.MetaAnual d){s.guardarMeta(a,id,ref,d);}
+ @DeleteMapping("/gestion/{id}/indicadores/{ref}/metas/{anio}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void metaQuitar(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@PathVariable("anio") int anio){s.quitarProgramacion(a,id,"metas",ref,anio);}
+ @DeleteMapping("/gestion/{id}/cronograma/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void quitar_cronograma(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.quitarProgramacion(a,id,"cronograma",ref,null);}
+ @DeleteMapping("/gestion/{id}/indicadores/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_EDITAR')") public void quitar_indicadores(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.quitarProgramacion(a,id,"indicadores",ref,null);}
+ @GetMapping("/gestion/{id}/requisitos") public Object requisitos(Authentication a,@PathVariable("id") long id){return s.verRequisitos(a,id);}
+ @PostMapping("/gestion/{id}/flujo") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and (hasAuthority('PROYECTO_ENVIAR') or hasAuthority('PROYECTO_REVISAR') or hasAuthority('PROYECTO_OBSERVAR') or hasAuthority('PROYECTO_APROBAR'))") public void flujo(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Accion d){s.flujo(a,id,d);}
+ @GetMapping("/gestion/{id}/documentos") public Object documentos(Authentication a,@PathVariable("id") long id,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.documentos(a,id,p,z);}
+ @PostMapping(value="/gestion/{id}/documentos",consumes="multipart/form-data") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DOCUMENTAR')") public void subir(Authentication a,@PathVariable("id") long id,@RequestParam("tipo") String tipo,@RequestParam("archivo") org.springframework.web.multipart.MultipartFile f) throws java.io.IOException{s.subirDocumento(a,id,tipo,f);}
+ @DeleteMapping("/gestion/{id}/documentos/{ref}") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DOCUMENTAR')") public void quitarDocumento(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){s.quitarDocumento(a,id,ref);}
+ private org.springframework.http.ResponseEntity<byte[]> descarga(byte[] b){return org.springframework.http.ResponseEntity.ok().header("Content-Disposition","attachment; filename=\"documento.pdf\"").header("X-Content-Type-Options","nosniff").header("Cache-Control","no-store").contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(b);}
+ @GetMapping("/gestion/{id}/documentos/{ref}/archivo") public org.springframework.http.ResponseEntity<byte[]> archivo(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){return descarga(s.descargar(a,id,ref,false));}
+ @GetMapping("/gestion/{id}/dictamenes") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_CONSULTAR')") public Object dictamenes(Authentication a,@PathVariable("id") long id,@RequestParam(name="page",defaultValue="0") int p,@RequestParam(name="size",defaultValue="10") int z){return s.dictamenes(a,id,p,z);}
+ @PostMapping("/gestion/{id}/dictamenes") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_GESTIONAR')") public void solicitar(Authentication a,@PathVariable("id") long id,@RequestBody ProyectoModuloService.Solicitud d){s.solicitar(a,id,d);}
+ @PostMapping(value="/gestion/{id}/dictamenes/{ref}/pronunciamiento",consumes="multipart/form-data") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_GESTIONAR')") public void pronunciamiento(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref,@RequestParam("resultado") String resultado,@RequestParam("numero") String numero,@RequestParam("autoridad") String autoridad,@RequestParam("emision") @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate emision,@RequestParam(name="vigencia",required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate vigencia,@RequestParam("observacion") String obs,@RequestParam("archivo") org.springframework.web.multipart.MultipartFile f) throws java.io.IOException{s.pronunciamiento(a,id,ref,resultado,numero,autoridad,emision,vigencia,obs,f);}
+ @GetMapping("/gestion/{id}/dictamenes/{ref}/archivo") @PreAuthorize("hasAuthority('PROYECTO_CONSULTAR') and hasAuthority('PROYECTO_DICTAMEN_CONSULTAR')") public org.springframework.http.ResponseEntity<byte[]> archivoDictamen(Authentication a,@PathVariable("id") long id,@PathVariable("ref") long ref){return descarga(s.descargar(a,id,ref,true));}
+ @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class) public org.springframework.http.ResponseEntity<?> error(org.springframework.web.server.ResponseStatusException e){return org.springframework.http.ResponseEntity.status(e.getStatusCode()).body(java.util.Map.of("mensaje",java.util.Objects.toString(e.getReason(),"Operación no disponible")));}
 }

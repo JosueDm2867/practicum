@@ -1,80 +1,30 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const ListaUnidades = () => {
-  const [unidades, setUnidades] = useState([]);
-
-  useEffect(() => {
-    cargarUnidades();
-  }, []);
-
-  const cargarUnidades = () => {
-    axios
-      .get("http://localhost:8080/api/unidades")
-      .then((res) => setUnidades(res.data))
-      .catch((err) => console.error("Error al obtener unidades", err));
-  };
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Deseas eliminar esta unidad?")) {
-      try {
-        await axios.delete(`http://localhost:8080/api/unidades/${id}`);
-        setUnidades(unidades.filter((u) => u.idUnidadOrganizacional !== id));
-      } catch (err) {
-        console.error("Error al eliminar unidad", err);
-      }
-    }
-  };
-
-  return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Unidades Organizacionales</h1>
-
-      <Link
-        to="/unidades/nueva"
-        className="bg-green-600 text-white px-4 py-2 rounded mb-4 inline-block"
-      >
-        Nueva Unidad
-      </Link>
-
-      <table className="table-auto w-full border">
-        <thead>
-          <tr>
-            <th className="border px-4 py-2">Nombre</th>
-            <th className="border px-4 py-2">Responsable</th>
-            <th className="border px-4 py-2">Entidad</th>
-            <th className="border px-4 py-2">Estado</th>
-            <th className="border px-4 py-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {unidades.map((u) => (
-            <tr key={u.idUnidadOrganizacional}>
-              <td className="border px-4 py-2">{u.nombre}</td>
-              <td className="border px-4 py-2">{u.responsable || "—"}</td>
-              <td className="border px-4 py-2">{u.entidad?.nombre || "—"}</td>
-              <td className="border px-4 py-2">{u.estado}</td>
-              <td className="border px-4 py-2">
-                <Link
-                  to={`/unidades/editar/${u.idUnidadOrganizacional}`}
-                  className="bg-blue-500 text-white px-2 py-1 rounded mr-2"
-                >
-                  Editar
-                </Link>
-                <button
-                  onClick={() => handleEliminar(u.idUnidadOrganizacional)}
-                  className="bg-red-500 text-white px-2 py-1 rounded"
-                >
-                  Eliminar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaUnidades;
+import React,{useEffect,useState} from 'react';
+import {Link} from 'react-router-dom';
+import api from '../../config/api';
+import Paginacion from '../../components/ui/Paginacion';
+import SelectorPaginado from './SelectorPaginado';
+const msg=e=>e.response?.data?.mensaje || e.response?.data?.message || (e.response?.status===403?'No tiene autorización.':e.response?.status===409?'La operación tiene dependencias o datos duplicados.':'No se pudo completar la operación.');
+function useUnidades(params,reload){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ const key=JSON.stringify(params);
+ useEffect(()=>{const c=new AbortController();setLoading(true);setError('');setData(null);api.get('/unidades/paginado',{params:JSON.parse(key),signal:c.signal}).then(r=>{if(!c.signal.aborted)setData(r.data);}).catch(e=>{if(!c.signal.aborted)setError(msg(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[key,reload]);
+ return {data,error,loading};
+}
+function Estado({u}){return <span className={'sp-state '+(u.estado==='ACTIVO'?'':'off')}>{u.estado||'Sin estado'}</span>;}
+function Acciones({u,onEstado,busy}){return <div className="sp-actions"><Link className="sp-btn secondary" to={`/unidades/editar/${u.idUnidadOrganizacional}`}>Editar</Link><button type="button" className="sp-btn secondary" disabled={busy} onClick={()=>onEstado(u)}>{u.estado==='ACTIVO'?'Desactivar':'Activar'}</button></div>;}
+function Rama({entidad,padre=0,reload,onEstado,busy,ancestros=[]}){
+ const [page,setPage]=useState(0),[size,setSize]=useState(5),[abiertas,setAbiertas]=useState({});
+ const {data,error,loading}=useUnidades({entidad,padre,page,size},reload);
+ useEffect(()=>{if(data&&page>0&&page>=data.totalPages)setPage(Math.max(0,data.totalPages-1));},[data,page]);
+ if(loading)return <p role="status">Cargando unidades…</p>;
+ if(error)return <p role="alert" className="sp-error">{error}</p>;
+ if(!data)return null;
+ return <div className="space-y-2">{!data.content.length&&<p className="text-slate-500 text-sm">No hay subunidades.</p>}{data.content.map(u=>{const id=u.idUnidadOrganizacional;return <div key={id} className="border border-slate-200 rounded-lg p-3"><div className="flex flex-wrap items-center gap-2"><button type="button" className="sp-icon-btn" aria-expanded={!!abiertas[id]} aria-label={'Mostrar u ocultar subunidades de '+u.nombre} onClick={()=>setAbiertas(x=>({...x,[id]:!x[id]}))}>{abiertas[id]?'−':'+'}</button><div className="flex-1 min-w-0"><strong className="block break-words">{u.nombre}</strong><small>{u.codigo}</small></div><Estado u={u}/><Acciones u={u} onEstado={onEstado} busy={busy}/></div>{abiertas[id]&&(!ancestros.includes(id)?<div className="mt-3 pl-2 border-l border-slate-300"><Rama entidad={entidad} padre={id} reload={reload} onEstado={onEstado} busy={busy} ancestros={[...ancestros,id]}/></div>:<p role="alert">Jerarquía circular detectada.</p>)}</div>;})}{data.totalElements>0&&<Paginacion page={page} size={size} totalPages={data.totalPages} totalElements={data.totalElements} onPage={setPage} onSize={v=>{setSize(v);setPage(0);}}/>}</div>;
+}
+export default function ListaUnidades(){
+ const [entidad,setEntidad]=useState(null),[buscar,setBuscar]=useState(''),[estado,setEstado]=useState(''),[view,setView]=useState('lista'),[page,setPage]=useState(0),[size,setSize]=useState(10),[reload,setReload]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[failure,setFailure]=useState('');
+ const {data,error,loading}=useUnidades({entidad:entidad?.idEntidad,buscar,estado,page,size},reload);
+ useEffect(()=>{if(data&&page>0&&page>=data.totalPages)setPage(Math.max(0,data.totalPages-1));},[data,page]);
+ async function cambiar(u){const nuevo=u.estado==='ACTIVO'?'INACTIVO':'ACTIVO';if(!window.confirm(`¿Cambiar ${u.nombre} a ${nuevo}?`))return;setBusy(true);setNotice('');setFailure('');try{await api.patch(`/unidades/${u.idUnidadOrganizacional}/estado`,{estado:nuevo});setNotice('Estado actualizado.');setReload(v=>v+1);}catch(e){setFailure(msg(e));}finally{setBusy(false);}}
+ return <section><div className="sp-title"><div><h1>Unidades organizacionales</h1><p>Administra la estructura y dependencias de las instituciones.</p></div><Link className="sp-btn" to="/unidades/nueva">+ Nueva unidad</Link></div><div className="sp-panel"><SelectorPaginado endpoint="/entidades/paginado" idKey="idEntidad" label="Entidad pública" value={entidad} onChange={v=>{setEntidad(v);setPage(0);}} emptyLabel="Todas las entidades"/><div className="sp-controls mt-4"><button className={'sp-btn '+(view==='lista'?'':'secondary')} onClick={()=>setView('lista')}>Listado</button><button className={'sp-btn '+(view==='arbol'?'':'secondary')} onClick={()=>setView('arbol')}>Árbol organizacional</button></div>{notice&&<div role="status" className="sp-success">{notice}</div>}{failure&&<div role="alert" className="sp-error">{failure}</div>}{view==='arbol'?(entidad?<Rama key={entidad.idEntidad} entidad={entidad.idEntidad} reload={reload} onEstado={cambiar} busy={busy}/>:<p>Seleccione una entidad para visualizar su estructura.</p>):<><div className="sp-controls"><input aria-label="Buscar unidad" placeholder="Código, nombre o responsable…" value={buscar} onChange={e=>{setBuscar(e.target.value);setPage(0);}}/><select aria-label="Estado" value={estado} onChange={e=>{setEstado(e.target.value);setPage(0);}}><option value="">Todos los estados</option><option>ACTIVO</option><option>INACTIVO</option></select></div>{error&&<p role="alert" className="sp-error">{error}</p>}{loading?<p role="status">Cargando…</p>:data&&<><div className="sp-table-wrap"><table className="sp-table"><thead><tr><th>Unidad</th><th>Entidad</th><th>Responsable</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{data.content.map(u=><tr key={u.idUnidadOrganizacional}><td><strong>{u.nombre}</strong><small>{u.codigo} · {u.idUnidadPadre?'Subunidad':'Unidad raíz'}</small></td><td>{u.entidad?.nombre}</td><td>{u.idResponsable ? (u.responsable||'Usuario vinculado') : (u.responsable ? u.responsable+' (histórico, sin vínculo)' : 'Sin responsable')}<small>{u.correo||''}</small></td><td><Estado u={u}/></td><td><Acciones u={u} onEstado={cambiar} busy={busy}/></td></tr>)}</tbody></table></div>{!data.content.length&&<p>No se encontraron unidades.</p>}<Paginacion page={page} size={size} totalPages={data.totalPages} totalElements={data.totalElements} onPage={setPage} onSize={v=>{setSize(v);setPage(0);}}/></>}</>}</div></section>;
+}

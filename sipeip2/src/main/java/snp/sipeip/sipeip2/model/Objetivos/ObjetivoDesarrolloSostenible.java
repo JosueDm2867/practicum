@@ -19,4 +19,10 @@ public class ObjetivoDesarrolloSostenible {
     private String nombre;
     private String descripcion;
     private int anio;
+    @Builder.Default
+    private String estado = "INACTIVO";
+
+    public ObjetivoDesarrolloSostenible(Long idOds, String codigo, String nombre, String descripcion, int anio) {
+        this(idOds,codigo,nombre,descripcion,anio,"INACTIVO");
+    }
 }

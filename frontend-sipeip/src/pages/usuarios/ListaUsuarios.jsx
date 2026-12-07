@@ -1,88 +1,12 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const ListaUsuarios = () => {
-  const [usuarios, setUsuarios] = useState([]);
-
-  useEffect(() => {
-    obtenerUsuarios();
-  }, []);
-
-  const obtenerUsuarios = () => {
-    axios
-      .get("http://localhost:8080/api/usuarios")
-      .then((res) => setUsuarios(res.data))
-      .catch((err) => console.error("Error al obtener usuarios", err));
-  };
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Deseas eliminar este usuario?")) {
-      try {
-        await axios.delete(`http://localhost:8080/api/usuarios/${id}`);
-        setUsuarios(usuarios.filter((u) => u.id !== id));
-      } catch (err) {
-        console.error("Error al eliminar usuario", err);
-      }
-    }
-  };
-
-  return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Gestión de Usuarios</h1>
-
-      <div className="flex items-center gap-2 mb-4">
-        <Link
-          to="/usuarios/nuevo"
-          className="bg-green-500 text-white px-4 py-2 rounded"
-        >
-          Nuevo
-        </Link>
-      </div>
-
-      <table className="table-auto w-full border">
-        <thead>
-          <tr>
-            <th className="border px-4 py-2">Nombre</th>
-            <th className="border px-4 py-2">Apellido</th>
-            <th className="border px-4 py-2">Cédula</th>
-            <th className="border px-4 py-2">Correo</th>
-            <th className="border px-4 py-2">Estado</th>
-            <th className="border px-4 py-2">Rol</th> {/* Nueva columna */}
-            <th className="border px-4 py-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {usuarios.map((usuario) => (
-            <tr key={usuario.id}>
-              <td className="border px-4 py-2">{usuario.nombre}</td>
-              <td className="border px-4 py-2">{usuario.apellido}</td>
-              <td className="border px-4 py-2">{usuario.cedula}</td>
-              <td className="border px-4 py-2">{usuario.correo}</td>
-              <td className="border px-4 py-2">{usuario.estado}</td>
-              <td className="border px-4 py-2">
-                {usuario.rol?.nombre || "—"}
-              </td>
-              <td className="border px-4 py-2">
-                <Link
-                  to={`/usuarios/editar/${usuario.id}`}
-                  className="bg-blue-500 text-white px-2 py-1 rounded mr-2"
-                >
-                  Editar
-                </Link>
-                <button
-                  onClick={() => handleEliminar(usuario.id)}
-                  className="bg-red-500 text-white px-2 py-1 rounded"
-                >
-                  Eliminar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaUsuarios;
+import React,{useEffect,useState} from "react";
+import {Link} from "react-router-dom";
+import api from "../../config/api";
+import Paginacion from "../../components/ui/Paginacion";
+export default function ListaUsuarios(){
+ const [buscar,setBuscar]=useState(''),[estado,setEstado]=useState(''),[rol,setRol]=useState('0'),[sort,setSort]=useState('nombre'),[page,setPage]=useState(0),[size,setSize]=useState(10),[data,setData]=useState(null),[roles,setRoles]=useState([]),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[msg,setMsg]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{const c=new AbortController();api.get('/roles',{signal:c.signal}).then(({data})=>{if(!c.signal.aborted)setRoles(data)}).catch(()=>{if(!c.signal.aborted)setError('No se pudieron cargar los roles para filtrar.');});return()=>c.abort();},[]);
+ useEffect(()=>{const c=new AbortController();setBusy(true);setData(null);api.get('/usuarios/paginado',{params:{buscar,estado,rol,sort,page,size},signal:c.signal}).then(({data:d})=>{if(c.signal.aborted)return;if(page>0&&page>=d.totalPages){setPage(Math.max(0,d.totalPages-1));return;}setData(d);setBusy(false);}).catch(()=>{if(!c.signal.aborted){setError('No se pudieron consultar los usuarios. Verifica tu autorización o conexión.');setBusy(false);}});return()=>c.abort();},[buscar,estado,rol,sort,page,size,reload]);
+ const filtro=(fn,v)=>{fn(v);setPage(0);setError('');};
+ async function cambiar(u){const st=u.estado==='ACTIVO'?'INACTIVO':'ACTIVO';if(!window.confirm(`¿Cambiar el estado de ${u.nombre} a ${st}?`))return;setSaving(true);setError('');setMsg('');try{await api.patch(`/usuarios/${u.id}/estado`,{estado:st});setMsg('Estado actualizado.');setReload(v=>v+1);}catch(e){setError(e.response?.data?.message|| (e.response?.status===409?'No se puede desactivar el último administrador activo.':'No se pudo cambiar el estado.'));}finally{setSaving(false);}}
+ return <><div className="sp-title"><div><h1>Gestión de usuarios</h1><p>Administra las cuentas institucionales y sus perfiles de acceso.</p></div><Link className="sp-btn" to="/usuarios/nuevo">+ Nuevo usuario</Link></div><section className="sp-panel"><div className="sp-controls"><input aria-label="Buscar usuarios" placeholder="Nombre, correo o cédula…" value={buscar} onChange={e=>filtro(setBuscar,e.target.value)}/><select aria-label="Estado" value={estado} onChange={e=>filtro(setEstado,e.target.value)}><option value="">Todos los estados</option><option>ACTIVO</option><option>INACTIVO</option></select><select aria-label="Rol" value={rol} onChange={e=>filtro(setRol,e.target.value)}><option value="0">Todos los roles</option>{roles.map(r=><option key={r.idRol} value={r.idRol}>{r.nombre}</option>)}</select><select aria-label="Orden" value={sort} onChange={e=>filtro(setSort,e.target.value)}><option value="nombre">Nombre A-Z</option><option value="apellido">Apellido A-Z</option><option value="correo">Correo A-Z</option></select><button className="sp-btn secondary" onClick={()=>{setError('');setReload(v=>v+1)}}>Actualizar</button></div>{error&&<p className="sp-error" role="alert">{error}</p>}{msg&&<p className="sp-success" role="status">{msg}</p>}{busy?<p role="status">Cargando usuarios…</p>:data&&<><div className="sp-table-wrap"><table className="sp-table"><thead><tr><th>Usuario</th><th>Cédula</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{data.content.map(u=><tr key={u.id}><td><strong>{u.nombre} {u.apellido}</strong><small>{u.correo}</small></td><td>{u.cedula}</td><td>{u.rol?.nombre}</td><td><span className={'sp-state '+(u.estado==='ACTIVO'?'':'off')}>{u.estado}</span></td><td><div className="sp-actions"><Link className="sp-btn secondary" to={`/usuarios/editar/${u.id}`}>Editar</Link><button className="sp-btn secondary" disabled={saving} onClick={()=>cambiar(u)}>{u.estado==='ACTIVO'?'Desactivar':'Activar'}</button></div></td></tr>)}</tbody></table>{!data.content.length&&<p>No se encontraron usuarios.</p>}</div><Paginacion page={page} totalPages={data.totalPages} totalElements={data.totalElements} size={size} onPage={setPage} onSize={v=>{setSize(v);setPage(0)}}/></>}</section></>;
+}

@@ -25,7 +25,7 @@ public class PlanInstitucional {
 
     private String nombrePlan;
     private String descripcion;
-    private int estado;
+    private String estado;
 
     private LocalDate fechaInicio;
     private LocalDate fechaFin;

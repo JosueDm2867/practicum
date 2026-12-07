@@ -1,0 +1,3 @@
+import React,{useState} from 'react';
+import {usePagina,Estado,Pie,Buscador,btn} from './comun';
+export default function Selector({tipo,programa,seleccionar}){const [q,Q]=useState('');const p=usePagina('/proyectos/gestion/opciones/'+tipo,{buscar:q,...(programa?{programa}:{})});return <div className="space-y-2 border rounded-lg p-3"><Buscador value={q} onChange={Q}/><Estado p={p}/>{p.data?.content?.map(x=><div className="flex flex-wrap justify-between items-center gap-2 border-b py-2" key={x.id}><span>{x.codigo} {x.nombre}{x.responsable&&<small className="block">Responsable: {x.responsable}</small>}</span><button type="button" className={btn} onClick={()=>seleccionar(x)}>Seleccionar</button></div>)}<Pie p={p}/></div>}

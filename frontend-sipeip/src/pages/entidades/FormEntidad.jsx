@@ -1,90 +1,11 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
-import { useNavigate, useParams } from "react-router-dom";
-
-export default function FormEntidad() {
-  const [entidad, setEntidad] = useState({
-    codigo: "",
-    subsector: "",
-    nivelGobierno: "",
-    estado: ""
-  });
-
-  const navigate = useNavigate();
-  const { id } = useParams();
-
-  useEffect(() => {
-    if (id) {
-      axios.get(`http://localhost:8080/api/entidades/${id}`)
-        .then(res => setEntidad(res.data))
-        .catch(err => console.error("Error al obtener entidad", err));
-    }
-  }, [id]);
-
-  const handleChange = (e) => {
-    setEntidad({ ...entidad, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    axios.post("http://localhost:8080/api/entidades", entidad)
-      .then(() => navigate("/entidades"))
-      .catch(err => console.error("Error al guardar entidad", err));
-  };
-
-  return (
-    <div className="container mx-auto p-4 max-w-md">
-      <h1 className="text-xl font-bold mb-4">{id ? "Editar" : "Crear"} Entidad</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input
-          type="text"
-          name="codigo"
-          placeholder="Código"
-          value={entidad.codigo}
-          onChange={handleChange}
-          required
-          className="w-full border p-2"
-        />
-         <input
-          type="text"
-          name="nombre"
-          placeholder="Nombre"
-          value={entidad.nombre}
-          onChange={handleChange}
-          required
-          className="w-full border p-2"
-        />
-        <input
-          type="text"
-          name="subsector"
-          placeholder="Subsector"
-          value={entidad.subsector}
-          onChange={handleChange}
-          required
-          className="w-full border p-2"
-        />
-        <input
-          type="text"
-          name="nivelGobierno"
-          placeholder="Nivel de Gobierno"
-          value={entidad.nivelGobierno}
-          onChange={handleChange}
-          required
-          className="w-full border p-2"
-        />
-        <input
-          type="text"
-          name="estado"
-          placeholder="Estado"
-          value={entidad.estado}
-          onChange={handleChange}
-          required
-          className="w-full border p-2"
-        />
-        <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded">
-          {id ? "Actualizar" : "Guardar"}
-        </button>
-      </form>
-    </div>
-  );
+import React,{useEffect,useState} from "react";
+import {Link,useNavigate,useParams} from "react-router-dom";
+import api from "../../config/api";
+const inicial={codigo:"",nombre:"",subsector:"",nivelGobierno:"NACIONAL",estado:"ACTIVO",idSubsector:""};
+export default function FormEntidad(){
+ const {id}=useParams(),navigate=useNavigate();const [e,setE]=useState(inicial),[macros,setMacros]=useState([]),[sectores,setSectores]=useState([]),[subs,setSubs]=useState([]),[macro,setMacro]=useState(''),[sector,setSector]=useState(''),[loading,setLoading]=useState(true),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{const c=new AbortController();setLoading(true);setReady(false);setError('');setMacro('');setSector('');setE(inicial);const opts=t=>api.get('/clasificacion/'+t+'/opciones',{params:{soloActivos:false},signal:c.signal});Promise.all([opts('macrosector'),opts('sector'),opts('subsector'),id?api.get('/entidades/'+id,{signal:c.signal}):Promise.resolve({data:inicial})]).then(([m,s,sub,r])=>{if(c.signal.aborted)return;setMacros(m.data);setSectores(s.data);setSubs(sub.data);const d=r.data;setE({...inicial,...d,idSubsector:d.idSubsector?String(d.idSubsector):''});const subActual=sub.data.find(x=>x.id===d.idSubsector);const secActual=s.data.find(x=>x.id===subActual?.padreId);if(secActual){setSector(String(secActual.id));setMacro(String(secActual.padreId));}setReady(true);}).catch(()=>{if(!c.signal.aborted)setError('No se pudieron cargar la entidad o los catálogos.');}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[id]);
+ const submit=async ev=>{ev.preventDefault();if(busy||!ready)return;setBusy(true);setError('');try{const payload={codigo:e.codigo.trim(),nombre:e.nombre.trim(),nivelGobierno:e.nivelGobierno.trim(),estado:e.estado,idSubsector:Number(e.idSubsector)};if(id)await api.put('/entidades/'+id,payload);else await api.post('/entidades',payload);navigate('/entidades',{replace:true});}catch(err){setError(err.response?.data?.message||(err.response?.status===409?'Código duplicado o clasificación inactiva.':'No se pudo guardar. Revise los datos.'));}finally{setBusy(false);}};
+ const opt=(items,selected)=>items.filter(x=>x.estado==='ACTIVO'||String(x.id)===selected).map(x=><option key={x.id} value={x.id}>{x.codigo} · {x.nombre}{x.estado==='INACTIVO'?' (inactivo)':''}</option>);
+ return <section><div className="sp-title"><div><h1>{id?'Editar entidad':'Nueva entidad pública'}</h1><p>Datos y clasificación institucional.</p></div><Link className="sp-btn secondary" to="/entidades">Volver</Link></div><div className="sp-panel">{error&&<p className="sp-error" role="alert">{error}</p>}{loading?<p role="status">Cargando…</p>:ready&&<form className="sp-form" onSubmit={submit}>{[['codigo','Código institucional'],['nombre','Nombre de la entidad']].map(([k,n])=><label key={k}>{n}<input className="sp-field" required maxLength={255} value={e[k]||''} onChange={ev=>setE(v=>({...v,[k]:ev.target.value}))}/></label>)}{id&&!e.idSubsector&&e.subsector&&<p>Clasificación anterior: <strong>{e.subsector}</strong>. Seleccione su clasificación válida.</p>}{!macros.some(x=>x.estado==='ACTIVO')&&<p role="alert">Primero registre los catálogos en <Link to="/clasificacion-sectorial">Clasificación sectorial</Link>.</p>}<label>Macrosector<select className="sp-field" required value={macro} onChange={ev=>{setMacro(ev.target.value);setSector('');setE(v=>({...v,idSubsector:''}));}}><option value="">Seleccione</option>{opt(macros,macro)}</select></label><label>Sector<select className="sp-field" required disabled={!macro} value={sector} onChange={ev=>{setSector(ev.target.value);setE(v=>({...v,idSubsector:''}));}}><option value="">Seleccione</option>{opt(sectores.filter(x=>String(x.padreId)===macro),sector)}</select></label><label>Subsector<select className="sp-field" required disabled={!sector} value={e.idSubsector} onChange={ev=>setE(v=>({...v,idSubsector:ev.target.value}))}><option value="">Seleccione</option>{opt(subs.filter(x=>String(x.padreId)===sector),e.idSubsector)}</select></label><label>Nivel de gobierno<input className="sp-field" required maxLength={255} value={e.nivelGobierno||''} onChange={ev=>setE(v=>({...v,nivelGobierno:ev.target.value}))}/></label><label>Estado<select className="sp-field" value={e.estado} onChange={ev=>setE(v=>({...v,estado:ev.target.value}))}><option>ACTIVO</option><option>INACTIVO</option></select></label><div className="sp-actions"><button className="sp-btn" disabled={busy||!e.idSubsector}>{busy?'Guardando…':'Guardar entidad'}</button><Link className="sp-btn secondary" to="/entidades">Cancelar</Link></div></form>}</div></section>;
 }

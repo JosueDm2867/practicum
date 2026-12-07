@@ -1,52 +1,8 @@
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import axios from "axios";
-
-const ListaPlanesInstitucionales = () => {
-  const [planes, setPlanes] = useState([]);
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/planes")
-      .then(res => setPlanes(res.data))
-      .catch(err => console.error("Error al obtener planes", err));
-  }, []);
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Deseas eliminar este plan?")) {
-      await axios.delete(`http://localhost:8080/api/planes/${id}`);
-      setPlanes(planes.filter(plan => plan.idPlanInstitucional !== id));
-    }
-  };
-
-  return (
-    <div className="p-4">
-      <h1 className="text-xl font-bold mb-4">Planes Institucionales</h1>
-      <Link to="/planes/nuevo" className="bg-green-600 text-white px-4 py-2 rounded mb-4 inline-block">Nuevo Plan</Link>
-      <table className="w-full border table-auto">
-        <thead>
-          <tr>
-            <th className="border px-2 py-1">Nombre</th>
-            <th className="border px-2 py-1">Entidad</th>
-            <th className="border px-2 py-1">Estado</th>
-            <th className="border px-2 py-1">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {planes.map(plan => (
-            <tr key={plan.idPlanInstitucional}>
-              <td className="border px-2 py-1">{plan.nombrePlan}</td>
-              <td className="border px-2 py-1">{plan.entidad?.nombre || "—"}</td>
-              <td className="border px-2 py-1">{plan.estado === 1 ? "Activo" : "Inactivo"}</td>
-              <td className="border px-2 py-1">
-                <Link to={`/planes/editar/${plan.idPlanInstitucional}`} className="bg-blue-500 text-white px-2 py-1 rounded mr-2">Editar</Link>
-                <button onClick={() => handleEliminar(plan.idPlanInstitucional)} className="bg-red-500 text-white px-2 py-1 rounded">Eliminar</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaPlanesInstitucionales;
+import React,{useState} from "react";
+import {Link} from "react-router-dom";
+import {useAuth} from "../../components/AuthProvider";
+import {btn,primary,field,Panel,Buscador,Tabla,Celda,usePagina,Pie,Estado} from "./comun";
+import DetallePlan from "./DetallePlan";
+const nombres={BORRADOR:"Borrador",EN_REVISION:"En revisión",REVISADO:"Revisado",OBSERVADO:"Observado",APROBADO:"Aprobado",SUPERADO:"Sustituido",HISTORICO:"Histórico"};
+const dia=v=>v?String(v).slice(0,10):"—";
+export default function ListaPlanes(){const {tienePermiso:can}=useAuth(),[q,Q]=useState(""),[estado,S]=useState(""),[id,I]=useState(null),[rev,R]=useState(0),p=usePagina('/planes/gestion',{buscar:q,estado},rev);return <main className="space-y-4"><div className="sp-hero"><small>Planificación institucional</small><h1>Planes institucionales</h1><p>Instrumentos estratégicos, alineaciones, revisión y seguimiento institucional.</p></div>{id?<DetallePlan key={id} id={id} cerrar={()=>I(null)} actualizar={()=>R(x=>x+1)}/>:<Panel><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">Planes de mi institución</h2>{can('PLAN_CREAR')&&<Link className={primary} to="/planes/nuevo">+ Nuevo plan</Link>}</div><div className="grid sm:grid-cols-2 gap-3"><Buscador value={q} onChange={Q}/><select className={field} aria-label="Estado" value={estado} onChange={e=>S(e.target.value)}><option value="">Todos los estados</option>{Object.entries(nombres).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></div><Estado p={p}/><Tabla headers={['Código / versión','Plan','Vigencia','Estado','Acción']}>{p.data?.content?.map(r=><tr key={r.id}><Celda>{r.codigo||'—'}<small className="block text-slate-500">Versión {r.version_plan}</small></Celda><Celda><strong>{r.nombre_plan||'Plan histórico'}</strong><small className="block text-slate-500">{r.entidad}</small></Celda><Celda>{dia(r.fecha_inicio)} – {dia(r.fecha_fin)}</Celda><Celda>{nombres[r.estado_flujo]||r.estado_flujo}</Celda><Celda><button className={btn} onClick={()=>I(r.id)}>Abrir</button></Celda></tr>)}</Tabla><Pie p={p}/></Panel>}</main>}

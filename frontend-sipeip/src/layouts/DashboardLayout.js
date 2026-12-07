@@ -1,36 +1,6 @@
-import React, { useContext, useState } from "react";
-import Navbar from "../components/Navbar";
+import React,{useState,useEffect} from "react";
+import {Outlet,Navigate,useLocation} from "react-router-dom";
+import {useAuth} from "../components/AuthProvider";
 import Sidebar from "../components/Sidebar";
-import { Outlet, Navigate } from "react-router-dom";
-import { AuthContext } from "../components/AuthProvider";
-
-const DashboardLayout = () => {
-  const { usuario } = useContext(AuthContext);
-  const [isSidebarOpen, setSidebarOpen] = useState(true);
-
-  const toggleSidebar = () => {
-    setSidebarOpen(!isSidebarOpen);
-  };
-
-  if (!usuario) {
-    return <Navigate to="/login" />;
-  }
-
-  return (
-    <div className="flex h-screen overflow-hidden">
-      {isSidebarOpen && (
-        <div className="w-64 bg-gray-800 text-white">
-          <Sidebar />
-        </div>
-      )}
-      <div className="flex-1 flex flex-col">
-        <Navbar toggleSidebar={toggleSidebar} />
-        <main className="flex-1 overflow-y-auto p-4 bg-gray-100">
-          <Outlet />
-        </main>
-      </div>
-    </div>
-  );
-};
-
-export default DashboardLayout;
+import Navbar from "../components/Navbar";
+export default function DashboardLayout(){const {usuario,cargando}=useAuth();const [desktop,setDesktop]=useState(true);const [mobile,setMobile]=useState(false);const {pathname}=useLocation();useEffect(()=>{setMobile(false);},[pathname]);useEffect(()=>{const close=e=>{if(e.key==='Escape')setMobile(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);if(cargando)return <div className="sp-loading" role="status">Verificando sesión…</div>;if(!usuario)return <Navigate to="/login" replace/>;return <div lang="es" translate="no" className={`sp-shell ${desktop?'sp-desktop-open':''} ${mobile?'sp-mobile-open':''}`}><button className="sp-overlay" aria-label="Cerrar menú" onClick={()=>setMobile(false)}/><div className="sp-sidebar-wrap"><Sidebar onNavigate={()=>setMobile(false)} onClose={()=>setMobile(false)}/></div><div className="sp-main"><Navbar isSidebarOpen={mobile||desktop} toggleSidebar={()=>window.matchMedia('(min-width: 900px)').matches?setDesktop(v=>!v):setMobile(v=>!v)}/><main className="sp-content"><Outlet/></main><footer className="sp-footer">SIPeIP 2.0 · Planificación e inversión pública</footer></div></div>;}

@@ -1,52 +1,6 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const ListaProgramas = () => {
-  const [programas, setProgramas] = useState([]);
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/programas")
-      .then(res => setProgramas(res.data))
-      .catch(err => console.error("Error al obtener programas", err));
-  }, []);
-
-  const eliminar = async (id) => {
-    if (window.confirm("¿Deseas eliminar este programa?")) {
-      await axios.delete(`http://localhost:8080/api/programas/${id}`);
-      setProgramas(programas.filter(p => p.idPrograma !== id));
-    }
-  };
-
-  return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Programas</h1>
-      <Link to="/programas/nuevo" className="bg-green-600 text-white px-4 py-2 rounded">Nuevo</Link>
-      <table className="table-auto w-full mt-4 border">
-        <thead>
-          <tr>
-            <th className="border px-2 py-1">Nombre</th>
-            <th className="border px-2 py-1">Entidad</th>
-            <th className="border px-2 py-1">Proyecto</th>
-            <th className="border px-2 py-1">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {programas.map(p => (
-            <tr key={p.idPrograma}>
-              <td className="border px-2 py-1">{p.nombrePrograma}</td>
-              <td className="border px-2 py-1">{p.entidad?.nombre || "—"}</td>
-              <td className="border px-2 py-1">{p.proyecto?.nombreProyecto || "—"}</td>
-              <td className="border px-2 py-1">
-                <Link to={`/programas/editar/${p.idPrograma}`} className="bg-blue-500 text-white px-2 py-1 rounded mr-2">Editar</Link>
-                <button onClick={() => eliminar(p.idPrograma)} className="bg-red-500 text-white px-2 py-1 rounded">Eliminar</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaProgramas;
+import React,{useState} from 'react';
+import {Link} from 'react-router-dom';
+import {useAuth} from '../../components/AuthProvider';
+import {btn,primary,field,Panel,Buscador,Tabla,Celda,usePagina,Pie,Estado} from './comun';
+import DetallePrograma from './DetallePrograma';
+export default function ListaProgramas(){const {tienePermiso:can}=useAuth(),[q,Q]=useState(''),[estado,S]=useState(''),[id,I]=useState(null),[rev,R]=useState(0);const p=usePagina('/programas/gestion',{buscar:q,estado},rev);return <main className="space-y-4"><div className="sp-hero"><small>Programación institucional</small><h1>Programas institucionales</h1><p>Planificación, alineaciones e indicadores.</p></div>{id?<DetallePrograma key={id} id={id} cerrar={()=>{I(null);R(x=>x+1)}}/>:<Panel><div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-bold">Programas de mi institución</h2>{can('PROGRAMA_CREAR')&&<Link className={primary} to="/programas/nuevo">+ Nuevo programa</Link>}</div><div className="grid sm:grid-cols-2 gap-3"><Buscador value={q} onChange={Q}/><select className={field} value={estado} onChange={e=>S(e.target.value)}><option value="">Todos los estados</option>{['BORRADOR','EN_REVISION','REVISADO','OBSERVADO','APROBADO','HISTORICO'].map(x=><option key={x}>{x}</option>)}</select></div><Estado p={p}/><Tabla headers={['Código','Programa','Vigencia','Estado','Acción']}>{p.data?.content?.map(r=><tr key={r.id}><Celda>{r.codigo||'—'}</Celda><Celda>{r.nombre_programa}</Celda><Celda>{r.fecha_inicio} — {r.fecha_fin}</Celda><Celda>{r.estado_flujo}</Celda><Celda><button className={btn} onClick={()=>I(r.id)}>Abrir</button></Celda></tr>)}</Tabla><Pie p={p}/></Panel>}</main>}

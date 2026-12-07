@@ -1,69 +1,14 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-export default function ListaEntidades() {
-  const [entidades, setEntidades] = useState([]);
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/entidades")
-      .then(response => setEntidades(response.data))
-      .catch(error => console.error("Error al obtener entidades", error));
-  }, []);
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Estás seguro de eliminar esta entidad?")) {
-      try {
-        await axios.delete(`http://localhost:8080/api/entidades/${id}`);
-        setEntidades(entidades.filter(e => e.idEntidad !== id));
-      } catch (error) {
-        console.error("Error al eliminar entidad", error);
-      }
-    }
-  };
-
-  return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Lista de Entidades</h1>
-      <Link to="/entidades/nuevo" className="bg-green-500 text-white px-4 py-2 rounded mb-4 inline-block">
-        Crear Nueva Entidad
-      </Link>
-      <table className="table-auto w-full border">
-        <thead>
-          <tr>
-            <th className="px-4 py-2 border">Código</th>
-            <th className="px-4 py-2 border">Nombre</th>
-            <th className="px-4 py-2 border">Subsector</th>
-            <th className="px-4 py-2 border">Nivel Gobierno</th>
-            <th className="px-4 py-2 border">Estado</th>
-            <th className="px-4 py-2 border">Fecha Creación</th>
-            <th className="px-4 py-2 border">Fecha Actualización</th>
-            <th className="px-4 py-2 border">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entidades.map(entidad => (
-            <tr key={entidad.idEntidad}>
-              <td className="border px-4 py-2">{entidad.codigo}</td>
-              <td className="border px-4 py-2">{entidad.nombre}</td>
-              <td className="border px-4 py-2">{entidad.subsector}</td>
-              <td className="border px-4 py-2">{entidad.nivelGobierno}</td>
-              <td className="border px-4 py-2">{entidad.estado}</td>
-              <td className="border px-4 py-2">{new Date(entidad.fechaCreacion).toLocaleString()}</td>
-              <td className="border px-4 py-2">{new Date(entidad.fechaActualizacion).toLocaleString()}</td>
-              <td className="border px-4 py-2">
-                <Link to={`/entidades/editar/${entidad.idEntidad}`} className="bg-blue-500 text-white px-2 py-1 rounded mr-2">Editar</Link>
-                <button
-                  onClick={() => handleEliminar(entidad.idEntidad)}
-                  className="bg-red-500 text-white px-2 py-1 rounded"
-                >
-                  eliminar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+import React,{useEffect,useState} from "react";
+import {Link} from "react-router-dom";
+import api from "../../config/api";
+import {useAuth} from "../../components/AuthProvider";
+import Paginacion from "../../components/ui/Paginacion";
+const initial={buscar:"",estado:"",subsector:"",nivel:"",ordenar:"nombre",direccion:"asc"};
+const fecha=v=>v?new Date(v).toLocaleDateString("es-EC"):"—";
+export default function ListaEntidades(){
+ const {esAdmin}=useAuth();const [f,setF]=useState(initial),[page,setPage]=useState(0),[size,setSize]=useState(10),[data,setData]=useState(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[reload,setReload]=useState(0),[busy,setBusy]=useState(false);
+ useEffect(()=>{const c=new AbortController();setLoading(true);setError("");setData(null);api.get("/entidades/paginado",{params:{...f,page,size},signal:c.signal}).then(({data:d})=>{if(c.signal.aborted)return;if(page>0&&page>=d.totalPages){setPage(Math.max(0,d.totalPages-1));return;}setData(d);}).catch(e=>{if(!c.signal.aborted)setError(e.response?.status===403?"No tiene autorización para consultar entidades.":"No se pudo cargar el listado.");}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[f,page,size,reload]);
+ const change=e=>{setF(v=>({...v,[e.target.name]:e.target.value}));setPage(0);};
+ const estado=async e=>{const nuevo=e.estado==="ACTIVO"?"INACTIVO":"ACTIVO";if(!window.confirm(`¿Cambiar el estado de ${e.nombre} a ${nuevo}?`))return;setBusy(true);setError("");try{await api.patch(`/entidades/${e.idEntidad}/estado`,{estado:nuevo});setReload(v=>v+1);}catch(err){setError("No se pudo cambiar el estado de la entidad.");}finally{setBusy(false);}};
+ return <section><div className="sp-title"><div><h1>Entidades públicas</h1><p>Configuración institucional y clasificación de entidades.</p></div>{esAdmin&&<Link className="sp-btn" to="/entidades/nuevo">+ Nueva entidad</Link>}</div><div className="sp-panel"><div className="sp-controls"><input aria-label="Buscar por código o nombre" name="buscar" placeholder="Buscar código o nombre…" value={f.buscar} onChange={change}/><select aria-label="Estado" name="estado" value={f.estado} onChange={change}><option value="">Todos los estados</option><option>ACTIVO</option><option>INACTIVO</option></select><input aria-label="Subsector" name="subsector" placeholder="Subsector" value={f.subsector} onChange={change}/><input aria-label="Nivel de gobierno" name="nivel" placeholder="Nivel de gobierno" value={f.nivel} onChange={change}/><select aria-label="Ordenar por" name="ordenar" value={f.ordenar} onChange={change}><option value="nombre">Nombre</option><option value="codigo">Código</option><option value="fechaCreacion">Fecha de creación</option></select><select aria-label="Dirección" name="direccion" value={f.direccion} onChange={change}><option value="asc">Ascendente</option><option value="desc">Descendente</option></select><button className="sp-btn secondary" onClick={()=>{setF(initial);setPage(0);}}>Limpiar filtros</button></div>{error&&<div role="alert" className="sp-error">{error}</div>}{loading?<p role="status">Cargando entidades…</p>:data&&<><div className="sp-table-wrap"><table className="sp-table"><thead><tr><th>Entidad</th><th>Subsector</th><th>Nivel</th><th>Estado</th><th>Fechas</th>{esAdmin&&<th>Acciones</th>}</tr></thead><tbody>{data.content.map(e=><tr key={e.idEntidad}><td><strong>{e.nombre}</strong><small>{e.codigo}</small></td><td>{e.subsector}</td><td>{e.nivelGobierno}</td><td><span className={`sp-state ${e.estado==="ACTIVO"?"":"off"}`}>{e.estado}</span></td><td>{fecha(e.fechaCreacion)}<small>Actualizado: {fecha(e.fechaActualizacion)}</small></td>{esAdmin&&<td><div className="sp-actions"><Link className="sp-btn secondary" to={`/entidades/editar/${e.idEntidad}`}>Editar</Link><button disabled={busy} className="sp-btn secondary" onClick={()=>estado(e)}>{e.estado==="ACTIVO"?"Desactivar":"Activar"}</button></div></td>}</tr>)}</tbody></table></div>{!data.content.length&&<p>No se encontraron entidades.</p>}<Paginacion page={page} size={size} totalPages={data.totalPages} totalElements={data.totalElements} onPage={setPage} onSize={v=>{setSize(v);setPage(0);}}/></>}</div></section>;
 }

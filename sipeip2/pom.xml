@@ -25,11 +25,10 @@
   <description>Aplicación CRUD mínima con Spring Boot y PostgreSQL</description>
 
   <properties>
-    <java.version>17</java.version>
+    <java.version>21</java.version>
   </properties>
 
   <dependencies>
-    <!-- Spring Boot básicos -->
 <dependency>
   <groupId>com.github.librepdf</groupId>
   <artifactId>openpdf</artifactId>
@@ -70,13 +69,6 @@
       <artifactId>lombok</artifactId>
       <optional>true</optional>
     </dependency>
-
-  <!-- PDF (OpenPDF - open source alternative to iText) -->
-  <dependency>
-    <groupId>com.github.librepdf</groupId>
-    <artifactId>openpdf</artifactId>
-    <version>1.3.30</version>
-  </dependency>
 
   <!-- JWT -->
   <dependency>
@@ -137,7 +129,6 @@
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>2.17.0</version>
     </dependency>
   </dependencies>
 
@@ -155,7 +146,7 @@
             <path>
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok</artifactId>
-              <version>1.18.30</version>
+              <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
         </configuration>
@@ -165,7 +156,6 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
-        <version>3.2.5</version>
       </plugin>
     </plugins>
   </build>

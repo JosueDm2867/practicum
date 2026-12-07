@@ -1,36 +1,12 @@
-import React from 'react';
-import axios from 'axios';
-
-const ReporteUsuarios = () => {
-  const descargarPDF = async () => {
-    try {
-      const response = await axios.get('http://localhost:8080/api/reportes/usuarios/pdf', {
-        responseType: 'blob', 
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'usuarios.pdf');
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (error) {
-      console.error('Error al descargar el PDF', error);
+import React, { useState } from "react";
+import api from "../../config/api";
+export default function ReporteUsuarios(){
+    const [error,setError]=useState("");
+    const [busy,setBusy]=useState(false);
+    async function descargar(){
+        setBusy(true);setError("");
+        try{const r=await api.get("/reportes/usuarios/pdf",{responseType:"blob"});const url=URL.createObjectURL(r.data);const a=document.createElement("a");a.href=url;a.download="usuarios.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+        catch(e){setError("No se pudo descargar. Comprueba tus permisos.");}finally{setBusy(false);}
     }
-  };
-
-  return (
-    <div className="p-6">
-      <h2 className="text-xl font-semibold mb-4">Reporte de Usuarios</h2>
-      <buttoncls
-        onClick={descargarPDF}
-        className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-      >
-        Descargar PDF
-      </buttoncls>
-    </div>
-  );
-};
-
-export default ReporteUsuarios;
+    return <section className="p-4 space-y-4"><h1 className="text-xl font-bold">Reporte de usuarios</h1>{error&&<p role="alert">{error}</p>}<button disabled={busy} onClick={descargar} className="bg-blue-900 text-white rounded px-4 py-2">{busy?"Generando…":"Descargar PDF"}</button></section>;
+}

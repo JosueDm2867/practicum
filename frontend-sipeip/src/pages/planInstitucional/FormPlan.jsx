@@ -1,88 +1,36 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import axios from "axios";
-
-const FormPlanInstitucional = () => {
-  const [plan, setPlan] = useState({
-    nombrePlan: "",
-    descripcion: "",
-    estado: 1,
-    fechaInicio: "",
-    fechaFin: "",
-    entidad: { idEntidad: "" },
-    responsable: { id: "" },
-  });
-
-  const [entidades, setEntidades] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
-  const navigate = useNavigate();
-  const { id } = useParams();
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/entidades").then(res => setEntidades(res.data));
-    axios.get("http://localhost:8080/api/usuarios").then(res => setUsuarios(res.data));
-
-    if (id) {
-      axios.get(`http://localhost:8080/api/planes/${id}`)
-        .then(res => setPlan(res.data));
-    }
-  }, [id]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name === "entidad") {
-      setPlan({ ...plan, entidad: { idEntidad: parseInt(value) } });
-    } else if (name === "responsable") {
-      setPlan({ ...plan, responsable: { id: parseInt(value) } });
-    } else {
-      setPlan({ ...plan, [name]: value });
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const url = id ? `http://localhost:8080/api/planes/${id}` : "http://localhost:8080/api/planes";
-    const method = id ? axios.put : axios.post;
-
-    await method(url, plan);
-    navigate("/planes");
-  };
-
-  return (
-    <div className="p-4 max-w-xl mx-auto">
-      <h1 className="text-xl font-bold mb-4">{id ? "Editar" : "Nuevo"} Plan Institucional</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input type="text" name="nombrePlan" placeholder="Nombre del Plan" value={plan.nombrePlan} onChange={handleChange} className="w-full border p-2" required />
-        <textarea name="descripcion" placeholder="Descripción" value={plan.descripcion} onChange={handleChange} className="w-full border p-2" />
-
-        <input type="date" name="fechaInicio" value={plan.fechaInicio} onChange={handleChange} className="w-full border p-2" />
-        <input type="date" name="fechaFin" value={plan.fechaFin} onChange={handleChange} className="w-full border p-2" />
-
-        <select name="estado" value={plan.estado} onChange={handleChange} className="w-full border p-2">
-          <option value={1}>Activo</option>
-          <option value={0}>Inactivo</option>
-        </select>
-
-        <select name="entidad" value={plan.entidad?.idEntidad || ""} onChange={handleChange} className="w-full border p-2">
-          <option value="">Seleccionar Entidad</option>
-          {entidades.map(e => (
-            <option key={e.idEntidad} value={e.idEntidad}>{e.nombre}</option>
-          ))}
-        </select>
-
-        <select name="responsable" value={plan.responsable?.id || ""} onChange={handleChange} className="w-full border p-2">
-          <option value="">Seleccionar Responsable</option>
-          {usuarios.map(u => (
-            <option key={u.id} value={u.id}>{u.nombre} {u.apellido}</option>
-          ))}
-        </select>
-
-        <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded">
-          {id ? "Actualizar" : "Guardar"}
-        </button>
-      </form>
-    </div>
-  );
-};
-
-export default FormPlanInstitucional;
+import React,{useEffect,useState,useRef} from "react";
+import {useNavigate,useParams} from "react-router-dom";
+import api from "../../config/api";
+import {useAuth} from "../../components/AuthProvider";
+import {btn,primary,field,Panel,Campo,Buscador,usePagina,useConsulta,Pie,Estado,mensaje} from "./comun";
+const base="/planes/gestion";
+const pasos=["Información general","Identidad institucional","Diagnóstico FODA","Objetivos estratégicos","Responsable","Resumen"];
+const inicial={codigo:"",nombrePlan:"",descripcion:"",fechaInicio:"",fechaFin:"",mision:"",vision:"",valores:"",antecedentes:"",unidad:null,foda:null,objetivos:[]};
+const fecha=v=>v?String(v).slice(0,10):"";
+const camposIdentidad=[["antecedentes","Antecedentes y marco institucional",6000],["mision","Misión institucional",4000],["vision","Visión institucional",4000],["valores","Valores institucionales",4000]];
+function Selector({tipo,seleccion,onToggle,limpiar,multiple=false}){
+ const [q,Q]=useState("");const p=usePagina(base+"/opciones/"+tipo,{buscar:q});const [pagSel,PS]=useState(0);
+ const max=Math.max(0,Math.ceil(seleccion.length/5)-1),sp=Math.min(pagSel,max);
+ return <div className="space-y-3"><Buscador value={q} onChange={Q}/><Estado p={p}/>
+ {p.data?.content?.map(o=><label key={o.id} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer"><input type={multiple?"checkbox":"radio"} name={"selector-"+tipo} checked={seleccion.some(s=>s.id===o.id)} onChange={()=>onToggle(o)}/><span><strong>{o.codigo?o.codigo+" · ":""}{o.nombre}</strong><small className="block text-slate-500">{o.responsable?"Responsable: "+o.responsable:o.inicio?`${o.inicio}–${o.fin}`:""}</small></span></label>)}<Pie p={p}/>
+ <div className="border rounded-lg p-3 space-y-2"><div className="flex justify-between items-center"><strong>Seleccionados ({seleccion.length})</strong>{seleccion.length>0&&<button type="button" className={btn} onClick={limpiar}>Limpiar</button>}</div>{!seleccion.length&&<p className="text-sm text-slate-500">Ningún registro seleccionado.</p>}{seleccion.slice(sp*5,sp*5+5).map(o=><div key={o.id} className="flex justify-between items-center gap-2 text-sm"><span>{o.codigo?o.codigo+" · ":""}{o.nombre}{o.responsable?" · "+o.responsable:""}</span><button type="button" className={btn} onClick={()=>onToggle(o,true)}>Quitar</button></div>)}{max>0&&<div className="flex gap-2 items-center"><button type="button" className={btn} disabled={sp===0} onClick={()=>PS(sp-1)}>‹</button><span>{sp+1} de {max+1}</span><button type="button" className={btn} disabled={sp===max} onClick={()=>PS(sp+1)}>›</button></div>}</div></div>;
+}
+export default function FormPlan(){
+ const {id}=useParams(),navigate=useNavigate(),{tienePermiso:can}=useAuth();
+ const [f,F]=useState(inicial),[paso,P]=useState(0),[u,U]=useState([]),[fo,FO]=useState([]),[oe,OE]=useState([]),[err,E]=useState(""),[ok,O]=useState(""),[busy,B]=useState(false),[estado,S]=useState(null),[loaded,L]=useState(false);const lock=useRef(false);
+ const c=useConsulta(base+"/contexto"), d=useConsulta(id?base+"/"+id:null);
+ useEffect(()=>{L(false);E("");O("");S(null);F(inicial);U([]);FO([]);OE([]);if(!id)L(true)},[id]);
+ useEffect(()=>{if(id&&d.data?.plan&&String(d.data.plan.id_plan_institucional)===String(id)){const p=d.data.plan;S(p.estado_flujo);F({codigo:p.codigo||"",nombrePlan:p.nombre_plan||"",descripcion:p.descripcion||"",fechaInicio:fecha(p.fecha_inicio),fechaFin:fecha(p.fecha_fin),mision:p.mision||"",vision:p.vision||"",valores:p.valores||"",antecedentes:p.antecedentes||"",unidad:p.id_unidad,foda:d.data.foda?.[0]?.id??null,objetivos:(d.data.objetivos||[]).map(x=>x.id)});U(d.data.unidad||[]);FO(d.data.foda||[]);OE(d.data.objetivos||[]);L(true)}},[id,d.data]);
+ function change(k,v){F(x=>({...x,[k]:v}));O("")}
+ function uno(k,set,o,quitar){const arr=quitar?[]:[o];set(arr);change(k,arr[0]?.id??null)}
+ function toggle(o,quitar=false){const next=quitar||oe.some(x=>x.id===o.id)?oe.filter(x=>x.id!==o.id):[...oe,o];if(next.length>200){E("Máximo 200 OEI por plan.");return}OE(next);change("objetivos",next.map(x=>x.id))}
+ const permitido=can("PLAN_CONSULTAR")&&can(id?"PLAN_EDITAR":"PLAN_CREAR");
+ const bloqueado=id&&estado&&!['BORRADOR','OBSERVADO'].includes(estado);
+ async function guardar(){if(lock.current||!permitido||bloqueado)return;E("");O("");if(!f.codigo.trim()||!f.nombrePlan.trim()||!f.fechaInicio||!f.fechaFin||f.fechaFin<f.fechaInicio){P(0);E("Complete código, nombre y fechas válidas.");return}if(!f.unidad){P(4);E("Seleccione una unidad responsable antes de guardar.");return}lock.current=true;B(true);try{const {data}=await api({method:id?"put":"post",url:id?base+"/"+id:base,data:f});if(!id){navigate(can("PLAN_EDITAR")?`/planes/editar/${data.id}`:"/planes",{replace:true})}else O("Borrador guardado correctamente.")}catch(e){E(mensaje(e))}finally{lock.current=false;B(false)}}
+ return <main className="space-y-4"><div className="sp-hero"><small>Planificación institucional</small><h1>{id?"Editar plan institucional":"Nuevo plan institucional"}</h1><p>Elabora el instrumento por etapas y guarda el borrador cuando lo necesites.</p></div><button type="button" className={btn} onClick={()=>navigate("/planes")}>← Volver a planes</button>
+ {c.error&&<p role="alert" className="text-red-700">{c.error}</p>}{d.error&&<p role="alert" className="text-red-700">{d.error}</p>}{err&&<p role="alert" className="rounded-lg bg-red-50 text-red-800 p-3">{err}</p>}{ok&&<p role="status" className="rounded-lg bg-green-50 text-green-800 p-3">{ok}</p>}
+ {!permitido?<Panel>No dispone de permisos para esta operación.</Panel>:bloqueado?<Panel>El plan está en estado {estado} y es de solo lectura.</Panel>:!loaded||!c.data?<p>Cargando…</p>:<><Panel><p className="text-sm text-slate-600">{c.data.entidad} · Paso {paso+1} de {pasos.length}</p><div className="w-full h-2 rounded bg-slate-200"><div className="h-2 rounded bg-blue-900" style={{width:`${(paso+1)*100/pasos.length}%`}}/></div><nav className="flex flex-wrap gap-2" aria-label="Etapas del formulario">{pasos.map((n,i)=><button type="button" key={n} className={i===paso?primary:btn} aria-current={i===paso?"step":undefined} disabled={busy} onClick={()=>P(i)}>{i+1}. {n}</button>)}</nav></Panel>
+ <Panel><h2 className="font-bold text-xl text-slate-800">{pasos[paso]}</h2>
+ {paso===0?<><Campo label="Código del plan"><input className={field} maxLength={50} disabled={!!id} value={f.codigo} onChange={e=>change("codigo",e.target.value)} required/></Campo><Campo label="Nombre del plan"><input className={field} maxLength={255} value={f.nombrePlan} onChange={e=>change("nombrePlan",e.target.value)} required/></Campo><Campo label="Descripción"><textarea className={field} maxLength={255} rows={3} value={f.descripcion} onChange={e=>change("descripcion",e.target.value)}/></Campo><div className="grid sm:grid-cols-2 gap-3">{[["fechaInicio","Fecha de inicio"],["fechaFin","Fecha final"]].map(([k,n])=><Campo key={k} label={n}><input className={field} type="date" value={f[k]} onChange={e=>change(k,e.target.value)}/></Campo>)}</div></>:paso===1?<>{camposIdentidad.map(([k,n,m])=><Campo key={k} label={n}><textarea rows={4} maxLength={m} className={field} value={f[k]} onChange={e=>change(k,e.target.value)}/></Campo>)}</>:paso===2?<><p className="text-sm text-slate-600">Selecciona un diagnóstico finalizado de tu institución. Sus estrategias se consultarán automáticamente en el detalle.</p><Selector tipo="foda" seleccion={fo} onToggle={(o,q)=>uno("foda",FO,o,q)} limpiar={()=>{FO([]);change("foda",null)}}/></>:paso===3?<><p className="text-sm text-slate-600">Selecciona uno o varios OEI validados. Incluye al menos un OEI asociado a cada estrategia del FODA.</p><Selector tipo="oei" multiple seleccion={oe} onToggle={toggle} limpiar={()=>{OE([]);change("objetivos",[])}}/></>:paso===4?<><p className="text-sm text-slate-600">El funcionario responsable se obtiene de la unidad activa seleccionada.</p><Selector tipo="unidades" seleccion={u} onToggle={(o,q)=>uno("unidad",U,o,q)} limpiar={()=>{U([]);change("unidad",null)}}/></>:<><h3 className="font-semibold">{f.codigo||"Sin código"} · {f.nombrePlan||"Sin nombre"}</h3><p>{f.fechaInicio||"—"} a {f.fechaFin||"—"}</p><p>{f.descripcion}</p>{camposIdentidad.map(([k,n])=><div key={k}><strong>{n}</strong><p className="whitespace-pre-wrap text-sm">{f[k]||"Pendiente"}</p></div>)}<p><strong>Unidad: </strong>{u[0]?.nombre||"Pendiente"}</p><p><strong>Responsable: </strong>{u[0]?.responsable||"Pendiente"}</p><p><strong>FODA: </strong>{fo[0]?.nombre||"Pendiente"}</p><p><strong>OEI seleccionados: </strong>{oe.length}</p><p className="text-sm text-slate-500">Guardar no equivale a enviar a revisión. El flujo se inicia desde el detalle del plan.</p></>}
+ <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><button type="button" className={btn} disabled={busy||paso===0} onClick={()=>P(x=>x-1)}>Anterior</button><button type="button" className={btn} disabled={busy||paso===pasos.length-1} onClick={()=>P(x=>x+1)}>Siguiente</button><button type="button" disabled={busy} className={primary} onClick={guardar}>{busy?"Guardando…":"Guardar borrador"}</button></div></Panel></>}</main>;
+}

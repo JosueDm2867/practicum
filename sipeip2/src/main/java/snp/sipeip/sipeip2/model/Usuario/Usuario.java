@@ -2,15 +2,22 @@ package snp.sipeip.sipeip2.model.Usuario;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
-import snp.sipeip.sipeip2.model.Rol.Rol;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+
+import snp.sipeip.sipeip2.model.Rol.Rol;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 @Entity
 @Table(name = "usuarios")
@@ -26,6 +33,7 @@ public class Usuario implements UserDetails {
     private Long id;
 
     private String nombre;
+
     private String apellido;
 
     @Column(unique = true, nullable = false)
@@ -34,17 +42,25 @@ public class Usuario implements UserDetails {
     @Column(unique = true, nullable = false)
     private String correo;
 
-    @Column(nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(nullable = false, length = 255)
     private String password;
 
-    private String estado;
+    @Builder.Default
+    private String estado = "ACTIVO";
+
     private LocalDateTime fechaCreacion;
+
     private LocalDateTime fechaActualizacion;
 
+    // Relación con el rol del usuario
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "id_rol", nullable = false)
     private Rol rol;
-    
+
+    // Fechas automáticas
     @PrePersist
     public void prePersist() {
         this.fechaCreacion = LocalDateTime.now();
@@ -56,22 +72,83 @@ public class Usuario implements UserDetails {
         this.fechaActualizacion = LocalDateTime.now();
     }
 
+    // Roles y permisos dinámicos
     @Override
     @JsonIgnore
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return Collections.singleton(() -> "ROLE_" + rol.getNombre().toUpperCase());
+
+        List<GrantedAuthority> autoridades = new ArrayList<>();
+
+        // Validar el estado del usuario y del rol
+        if (!isEnabled()) {
+            return autoridades;
+        }
+
+        // Compatibilidad con los nombres de roles anteriores
+        if (rol.getNombre() != null &&
+                !rol.getNombre().isBlank()) {
+
+            autoridades.add(
+                new SimpleGrantedAuthority(
+                    "ROLE_" +
+                    rol.getNombre().toUpperCase(Locale.ROOT)
+                )
+            );
+        }
+
+        // Código interno del rol
+        if (rol.getCodigo() != null &&
+                !rol.getCodigo().isBlank()) {
+
+            autoridades.add(
+                new SimpleGrantedAuthority(
+                    "ROLE_" + rol.getCodigo()
+                )
+            );
+        }
+
+        // Permisos dinámicos registrados en PostgreSQL
+        if (rol.getPermisos() != null) {
+
+            rol.getPermisos().stream()
+
+                // Solamente permisos activos
+                .filter(permiso -> permiso.isActivo())
+
+                // Validar código del permiso
+                .filter(permiso ->
+                    permiso.getCodigo() != null &&
+                    !permiso.getCodigo().isBlank()
+                )
+
+                // Convertir permiso en autoridad
+                .map(permiso ->
+                    new SimpleGrantedAuthority(
+                        permiso.getCodigo()
+                    )
+                )
+
+                // Agregar autoridad
+                .forEach(autoridades::add);
+        }
+
+        // Evitar autoridades duplicadas
+        return autoridades.stream()
+                .distinct()
+                .toList();
     }
 
+    // Identificador para autenticación
     @Override
     @JsonIgnore
     public String getUsername() {
-        return correo; 
+        return correo;
     }
 
     @Override
     @JsonIgnore
     public boolean isAccountNonExpired() {
-        return true; 
+        return true;
     }
 
     @Override
@@ -86,9 +163,13 @@ public class Usuario implements UserDetails {
         return true;
     }
 
+    // Validar que tanto el usuario como su rol estén activos
     @Override
     @JsonIgnore
     public boolean isEnabled() {
-        return estado != null && estado.equalsIgnoreCase("activo");
+
+        return "ACTIVO".equalsIgnoreCase(estado)
+                && rol != null
+                && rol.isActivo();
     }
 }

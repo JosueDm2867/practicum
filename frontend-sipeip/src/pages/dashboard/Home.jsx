@@ -1,14 +1,7 @@
 import React from "react";
-
-const Home = () => {
-  return (
-    <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">Bienvenido al Sistema SIPeIP</h1>
-      <p className="text-gray-700">
-        Utiliza el menú lateral para acceder a los módulos de gestión.
-      </p>
-    </div>
-  );
-};
-
-export default Home;
+import {Link} from "react-router-dom";
+import {useAuth} from "../../components/AuthProvider";
+import {menuVisible} from "../../config/menuConfig";
+import Icono from "../../components/Icono";
+const mensajes={ADMIN:'Gestiona la configuración y los accesos del sistema.',TECNICO_PLANIFICACION:'Consulta y gestiona los instrumentos de planificación autorizados.',REVISOR_INSTITUCIONAL:'Accede a los instrumentos de planificación autorizados para tu revisión.',AUTORIDAD_VALIDANTE:'Consulta los instrumentos de planificación asignados a tu función.',USUARIO_EXTERNO:'Accede a las funcionalidades autorizadas para tu planificación institucional.',AUDITOR:'Consulta las funcionalidades autorizadas para el control institucional.'};
+export default function Home(){const {usuario}=useAuth();const items=menuVisible(usuario);return <div className="sp-home"><section className="sp-hero"><small>ESPACIO DE TRABAJO · {usuario.rol}</small><h1>Bienvenido al SIPeIP</h1><p>{mensajes[usuario.codigoRol]||'Accede a tus funcionalidades autorizadas.'}</p><span className="sp-session"><i/>Sesión institucional activa</span></section><section><div className="sp-title"><div><h2>Accesos rápidos</h2><p>Selecciona una funcionalidad para continuar.</p></div></div>{items.length===0?<div className="sp-panel">No tienes módulos disponibles en esta versión. Contacta al administrador institucional.</div>:<div className="sp-cards">{items.map(m=><Link className="sp-module" to={m.to} key={m.to}><span className="sp-module-icon"><Icono nombre={m.icon} size={24}/></span><h3>{m.label}</h3><p>{m.description}</p><span className="sp-link-label">Acceder <Icono nombre="arrow" size={15}/></span></Link>)}</div>}</section></div>;}

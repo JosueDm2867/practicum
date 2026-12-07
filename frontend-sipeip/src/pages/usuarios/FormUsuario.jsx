@@ -1,90 +1,11 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
-import { useNavigate, useParams } from "react-router-dom";
-
-const FormUsuario = () => {
-  const [usuario, setUsuario] = useState({
-    nombre: "",
-    apellido: "",
-    cedula: "",
-    correo: "",
-    password: "",
-    estado: "",
-    rol: { idRol: "" }
-  });
-
-  const [roles, setRoles] = useState([]);
-  const navigate = useNavigate();
-  const { id } = useParams();
-
-  useEffect(() => {
-    axios.get("http://localhost:8080/api/roles")
-      .then(res => setRoles(res.data))
-      .catch(err => console.error("Error al cargar roles", err));
-
-    if (id) {
-      axios.get(`http://localhost:8080/api/usuarios/${id}`)
-        .then(res => setUsuario({ ...res.data, password: "", rol: res.data.rol || { idRol: "" } }))
-        .catch(err => console.error("Error al cargar usuario", err));
-    }
-  }, [id]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    if (name === "idRol") {
-      setUsuario({ ...usuario, rol: { idRol: parseInt(value) } });
-    } else {
-      setUsuario({ ...usuario, [name]: value });
-    }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const endpoint = "http://localhost:8080/api/usuarios";
-
-    const dataToSend = { ...usuario };
-    if (!id) delete dataToSend.id;
-
-    const request = id ? axios.put(`${endpoint}/${id}`, dataToSend) : axios.post(endpoint, dataToSend);
-
-    request
-      .then(() => navigate("/usuarios"))
-      .catch(err => console.error("Error al guardar usuario", err));
-  };
-
-  return (
-    <div className="container mx-auto p-4 max-w-md">
-      <h1 className="text-xl font-bold mb-4">{id ? "Editar Usuario" : "Nuevo Usuario"}</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input type="text" name="nombre" placeholder="Nombre" value={usuario.nombre} onChange={handleChange} required className="w-full border p-2" />
-        <input type="text" name="apellido" placeholder="Apellido" value={usuario.apellido} onChange={handleChange} required className="w-full border p-2" />
-        <input type="text" name="cedula" placeholder="Cédula" value={usuario.cedula} onChange={handleChange} required className="w-full border p-2" />
-        <input type="email" name="correo" placeholder="Correo" value={usuario.correo} onChange={handleChange} required className="w-full border p-2" />
-        {!id && (
-          <input type="password" name="password" placeholder="Contraseña" value={usuario.password} onChange={handleChange} required className="w-full border p-2" />
-        )}
-        <select name="estado" value={usuario.estado} onChange={handleChange} required className="w-full border p-2">
-          <option value="">Seleccione estado</option>
-          <option value="ACTIVO">ACTIVO</option>
-          <option value="INACTIVO">INACTIVO</option>
-        </select>
-
-        <select name="idRol" value={usuario.rol?.idRol || ""} onChange={handleChange} required className="w-full border p-2">
-          <option value="">Seleccione un Rol</option>
-          {roles.map((rol) => (
-            <option key={rol.idRol} value={rol.idRol}>
-              {rol.nombre}
-            </option>
-          ))}
-        </select>
-
-        <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded">
-          {id ? "Actualizar" : "Guardar"}
-        </button>
-      </form>
-    </div>
-  );
-};
-
-export default FormUsuario;
+import React,{useEffect,useState} from "react";
+import {Link,useNavigate,useParams} from "react-router-dom";
+import api from "../../config/api";
+import SelectorPaginado from "../UnidadOrganizacional/SelectorPaginado";
+const inicial={nombre:'',apellido:'',cedula:'',correo:'',password:'',estado:'ACTIVO',idRol:''};
+export default function FormUsuario(){const {id}=useParams(),navigate=useNavigate();const [u,setU]=useState(inicial),[roles,setRoles]=useState([]),[unidad,setUnidad]=useState(null),[busy,setBusy]=useState(true),[failed,setFailed]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[show,setShow]=useState(false);
+ useEffect(()=>{const c=new AbortController();setBusy(true);setFailed(false);setError('');Promise.all([api.get('/roles',{signal:c.signal}),id?api.get(`/usuarios/${id}`,{signal:c.signal}):Promise.resolve(null),id?api.get(`/unidades/vinculo-usuario/${id}`,{signal:c.signal}):Promise.resolve(null)]).then(([r,v,link])=>{if(c.signal.aborted)return;setRoles(r.data);setUnidad(link?.data?.id?{idUnidadOrganizacional:link.data.id,nombre:link.data.nombre,codigo:link.data.codigo}:null);setU(v?{...inicial,nombre:v.data.nombre,apellido:v.data.apellido,cedula:v.data.cedula,correo:v.data.correo,estado:v.data.estado,idRol:String(v.data.rol.idRol)}:{...inicial});setBusy(false);}).catch(()=>{if(!c.signal.aborted){setFailed(true);setBusy(false);setError('No fue posible cargar los datos.');}});return()=>c.abort();},[id]);
+ const change=e=>setU(v=>({...v,[e.target.name]:e.target.value}));
+ async function guardar(e){e.preventDefault();if(saving||busy||failed)return;setError('');if(u.password&&new TextEncoder().encode(u.password).length>72){setError('La contraseña supera 72 bytes UTF-8.');return;}setSaving(true);try{const body={...u,nombre:u.nombre.trim(),apellido:u.apellido.trim(),correo:u.correo.trim(),idRol:Number(u.idRol),idUnidadOrganizacional:unidad?.idUnidadOrganizacional??null};if(id)await api.put(`/usuarios/${id}`,body);else await api.post('/usuarios',body);navigate('/usuarios',{replace:true});}catch(e){setError(e.response?.data?.message||(e.response?.status===409?'Correo o cédula duplicados, o restricción del último administrador.':'No se pudo guardar. Revisa los datos y permisos.'));}finally{setSaving(false);}}
+ return <><div className="sp-title"><div><h1>{id?'Editar usuario':'Nuevo usuario'}</h1><p>Configura la cuenta y su perfil institucional.</p></div><Link to="/usuarios" className="sp-btn secondary">Volver</Link></div><section className="sp-panel sp-form">{error&&<p className="sp-error" role="alert">{error}</p>}{busy?<p role="status">Cargando…</p>:!failed&&<form className="sp-form" onSubmit={guardar}><h2>Datos personales</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:16}}>{[['nombre','Nombres'],['apellido','Apellidos'],['cedula','Cédula'],['correo','Correo electrónico']].map(([n,l])=><label key={n}>{l}<input className="sp-field" name={n} type={n==='correo'?'email':'text'} value={u[n]} onChange={change} required maxLength={n==='cedula'?10:n==='correo'?254:150} pattern={n==='cedula'?'[0-9]{10}':undefined} inputMode={n==='cedula'?'numeric':undefined} readOnly={n==='correo'&&!!id}/></label>)}</div><h2>Adscripción institucional</h2><SelectorPaginado endpoint="/unidades/paginado" idKey="idUnidadOrganizacional" label="Unidad organizacional" value={unidad} onChange={setUnidad} params={{estado:"ACTIVO"}} emptyLabel="Sin unidad asignada"/><p>La entidad se determina por la unidad seleccionada.</p><h2>Acceso y seguridad</h2><label>Rol<select className="sp-field" name="idRol" value={u.idRol} onChange={change} required><option value="">Seleccione un rol</option>{roles.filter(r=>r.estado==='ACTIVO'||String(r.idRol)===u.idRol).map(r=><option key={r.idRol} value={r.idRol} disabled={r.estado!=='ACTIVO'}>{r.nombre}{r.estado!=='ACTIVO'?' (inactivo)':''}</option>)}</select></label><label>Estado<select className="sp-field" name="estado" value={u.estado} onChange={change}><option>ACTIVO</option><option>INACTIVO</option></select></label><label>{id?'Nueva contraseña (opcional)':'Contraseña inicial'}<input className="sp-field" name="password" type={show?'text':'password'} autoComplete="new-password" value={u.password} onChange={change} required={!id} minLength={12} maxLength={72}/></label><label style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={show} onChange={e=>setShow(e.target.checked)}/> Mostrar contraseña</label><p>{id?'Deja la contraseña vacía para conservar la actual. El correo permanece fijo en esta versión.':'Utiliza al menos 12 caracteres (máximo 72 bytes UTF-8).'}</p><div className="sp-actions"><button className="sp-btn" disabled={saving}>{saving?'Guardando…':'Guardar usuario'}</button><Link className="sp-btn secondary" to="/usuarios">Cancelar</Link></div></form>}</section></>;
+}

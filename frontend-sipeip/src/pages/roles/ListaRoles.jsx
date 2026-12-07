@@ -1,74 +1,11 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Link } from "react-router-dom";
-
-const ListaRoles = () => {
-  const [roles, setRoles] = useState([]);
-
-  useEffect(() => {
-    axios
-      .get("http://localhost:8080/api/roles")
-      .then((res) => setRoles(res.data))
-      .catch((err) => console.error("Error al obtener roles", err));
-  }, []);
-
-  const handleEliminar = async (id) => {
-    if (window.confirm("¿Deseas eliminar este rol?")) {
-      try {
-        await axios.delete(`http://localhost:8080/api/roles/${id}`);
-        setRoles(roles.filter((r) => r.id !== id));
-      } catch (err) {
-        console.error("Error al eliminar rol", err);
-      }
-    }
-  };
-
-  return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-4">Gestión de Roles</h1>
-
-      <Link
-        to="/roles/nuevo"
-        className="bg-green-600 text-white px-4 py-2 rounded mb-4 inline-block"
-      >
-        Crear nuevo rol
-      </Link>
-
-      <table className="table-auto w-full border text-sm">
-        <thead>
-          <tr>
-            <th className="border px-4 py-2">Nombre</th>
-            <th className="border px-4 py-2">Descripción</th>
-            <th className="border px-4 py-2">Estado</th>
-            <th className="border px-4 py-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {roles.map((rol) => (
-            <tr key={rol.id}>
-              <td className="border px-4 py-2">{rol.nombre}</td>
-              <td className="border px-4 py-2">{rol.descripcion}</td>
-              <td className="border px-4 py-2">{rol.estado}</td>
-              <td className="border px-4 py-2">
-                <Link
-                  to={`/roles/editar/${rol.idRol}`}
-                  className="bg-blue-500 text-white px-2 py-1 rounded mr-2"
-                >
-                  Editar
-                </Link>
-                <button
-                  onClick={() => handleEliminar(rol.idRol)}
-                  className="bg-red-500 text-white px-2 py-1 rounded"
-                >
-                  Eliminar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
-
-export default ListaRoles;
+import React,{useEffect,useState} from "react";
+import {Link} from "react-router-dom";
+import api from "../../config/api";
+import Paginacion from "../../components/ui/Paginacion";
+const base=new Set(['ADMIN','TECNICO_PLANIFICACION','REVISOR_INSTITUCIONAL','AUTORIDAD_VALIDANTE','USUARIO_EXTERNO','AUDITOR']);
+export default function ListaRoles(){
+ const [buscar,setBuscar]=useState(''),[estado,setEstado]=useState(''),[page,setPage]=useState(0),[size,setSize]=useState(10),[data,setData]=useState(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0),[saving,setSaving]=useState(false);
+ useEffect(()=>{const c=new AbortController();setBusy(true);setError('');api.get('/roles/paginado',{params:{buscar,estado,page,size},signal:c.signal}).then(({data:d})=>{if(c.signal.aborted)return;if(page>0&&page>=d.totalPages){setPage(Math.max(0,d.totalPages-1));return;}setData(d);setBusy(false);}).catch(e=>{if(!c.signal.aborted){setData(null);setError(e.response?.data?.message||'No se pudieron cargar los roles.');setBusy(false);}});return()=>c.abort();},[buscar,estado,page,size,reload]);
+ async function cambiar(r,eliminar=false){if(!window.confirm(eliminar?`¿Eliminar el rol ${r.nombre}?`:`¿Cambiar el estado de ${r.nombre}?`))return;setSaving(true);setError('');try{if(eliminar)await api.delete(`/roles/${r.idRol}`);else await api.patch(`/roles/${r.idRol}/estado`,{estado:r.estado==='ACTIVO'?'INACTIVO':'ACTIVO'});setReload(v=>v+1);}catch(e){setError(e.response?.data?.message||'No se pudo completar la operación. Comprueba las restricciones del rol.');}finally{setSaving(false);}}
+ return <><div className="sp-title"><div><h1>Gestión de roles</h1><p>Administra los perfiles y sus funcionalidades autorizadas.</p></div><Link className="sp-btn" to="/roles/nuevo">+ Nuevo rol</Link></div><section className="sp-panel"><div className="sp-controls"><input aria-label="Buscar roles" placeholder="Buscar por nombre o código…" value={buscar} onChange={e=>{setBuscar(e.target.value);setPage(0);}}/><select aria-label="Estado" value={estado} onChange={e=>{setEstado(e.target.value);setPage(0);}}><option value="">Todos los estados</option><option>ACTIVO</option><option>INACTIVO</option></select><button className="sp-btn secondary" onClick={()=>setReload(v=>v+1)}>Actualizar</button></div>{error&&<p role="alert" className="sp-error">{error}</p>}{busy?<p role="status">Cargando roles…</p>:data&&<><div className="sp-table-wrap"><table className="sp-table"><thead><tr><th>Rol</th><th>Descripción</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{data.content.map(r=><tr key={r.idRol}><td><strong>{r.nombre}</strong><small>{r.codigo}</small></td><td>{r.descripcion||'—'}</td><td><span className={'sp-state '+(r.estado==='ACTIVO'?'':'off')}>{r.estado}</span></td><td><div className="sp-actions"><Link className="sp-btn secondary" to={`/roles/editar/${r.idRol}`}>Editar</Link>{r.codigo!=='ADMIN'&&<><Link className="sp-btn secondary" to={`/roles/${r.idRol}/permisos`}>Permisos</Link><button disabled={saving} className="sp-btn secondary" onClick={()=>cambiar(r)}>{r.estado==='ACTIVO'?'Desactivar':'Activar'}</button></>}{!base.has(r.codigo)&&<button disabled={saving} className="sp-btn danger" onClick={()=>cambiar(r,true)}>Eliminar</button>}</div></td></tr>)}</tbody></table>{!data.content.length&&<p>No se encontraron roles.</p>}</div><Paginacion page={page} totalPages={data.totalPages} totalElements={data.totalElements} size={size} onPage={setPage} onSize={n=>{setSize(n);setPage(0);}}/></>}</section></>;
+}
